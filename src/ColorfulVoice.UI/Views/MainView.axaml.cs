@@ -104,11 +104,7 @@ public partial class MainView : UserControl
         SaveButton.IsVisible = !compact;
         TitleBlock.Margin = compact ? new Avalonia.Thickness(0, 0, 0, 0) : default;
     }
-    private void OnBackClick(object? sender, RoutedEventArgs e)
-    {
-        Editor.IsVisible = false;
-        Home.IsVisible = true;
-    }
+    private void OnBackClick(object? sender, RoutedEventArgs e) => ShowHome();
 
     private void OnNewProject()
     {
@@ -125,6 +121,10 @@ public partial class MainView : UserControl
     {
         OverlayTitle.Text = title;
         OverlayContent.Content = view;
+        if (TabBar is not null)
+        {
+            TabBar.IsVisible = false; // 浮层盖住整页时隐藏底部导航
+        }
         Overlay.IsVisible = true;
         _overlayResult = new TaskCompletionSource<bool>();
 
@@ -143,6 +143,10 @@ public partial class MainView : UserControl
     {
         Overlay.IsVisible = false;
         OverlayContent.Content = null;
+        if (TabBar is not null)
+        {
+            TabBar.IsVisible = Home.IsVisible || More.IsVisible;
+        }
         _overlayResult?.TrySetResult(result);
         _overlayResult = null;
     }
