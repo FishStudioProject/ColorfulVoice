@@ -1,4 +1,5 @@
 using Avalonia;
+using TKCode.Arc;
 
 namespace ColorfulVoice;
 
@@ -13,6 +14,10 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .UseArc(arc => arc
+                .UseArcControls()
+                .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.System)
+                    .Accent(TKCode.Arc.ArcAccentPreset.Neutral)))
             .WithInterFont()
             .LogToTrace();
 }
