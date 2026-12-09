@@ -26,13 +26,16 @@
 
   <Grid RowDefinitions="*">
     <!-- 宽屏：左标题、右按钮 -->
-    <Grid x:Name="WideRoot" Grid.Row="0" ColumnDefinitions="*,Auto" Margin="56,44,56,0">
+    <Grid x:Name="WideRoot" Grid.Row="0" ColumnDefinitions="Auto,Auto" ColumnSpacing="64"
+          HorizontalAlignment="Center" VerticalAlignment="Center"
+          MaxWidth="1000" Margin="40,0,40,0">
       <StackPanel VerticalAlignment="Center" Spacing="6">
-        <TextBlock x:Name="WideTitle" Classes="title" Text="ColorfulVoice" FontSize="62" FontFamily="{StaticResource DefaultFontFamily}" />
-        <TextBlock Text="0.1.0 Preview" FontSize="20" Foreground="#6E6E7A" Margin="6,0,0,0" />
+        <TextBlock x:Name="WideTitle" Classes="title" Text="ColorfulVoice" FontSize="48"
+                   FontFamily="{StaticResource DefaultFontFamily}" />
+        <TextBlock Text="0.1.0 Preview" FontSize="18" Foreground="#6E6E7A" Margin="4,0,0,0" />
       </StackPanel>
 
-      <StackPanel Grid.Column="1" Width="380" Spacing="16" VerticalAlignment="Center">
+      <StackPanel Grid.Column="1" Width="360" Spacing="16" VerticalAlignment="Center">
         <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnNewClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <PathIcon Width="24" Height="24" Data="{DynamicResource PhPlus}" />
