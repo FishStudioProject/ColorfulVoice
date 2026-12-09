@@ -142,7 +142,7 @@ public partial class MainView : UserControl
 
     private async void OnAboutRequested()
     {
-        await ShowOverlayAsync(new Views.AboutView(), "关于");
+        await ShowOverlayAsync(new Views.AboutView(), "关于", ownHeader: true);
     }
 
     private void OnBackClick(object? sender, RoutedEventArgs e) => ShowHome();
@@ -158,10 +158,16 @@ public partial class MainView : UserControl
 
         private TaskCompletionSource<bool>? _overlayResult;
 
-    private async Task<bool> ShowOverlayAsync(Control view, string title)
+    private async Task<bool> ShowOverlayAsync(Control view, string title, bool ownHeader = false)
     {
         OverlayTitle.Text = title;
         OverlayContent.Content = view;
+        // 自绘页（如关于页）自己画背景与返回按钮，隐藏统一页头并去掉内边距
+        OverlayHeader.IsVisible = !ownHeader;
+        OverlayContent.Margin = ownHeader ? default : new Avalonia.Thickness(16, 0, 16, 16);
+        Overlay.Background = ownHeader
+            ? Avalonia.Media.Brushes.Black
+            : Avalonia.Media.Brushes.White;
         if (TabBar is not null)
         {
             TabBar.IsVisible = false; // 浮层盖住整页时隐藏底部导航
@@ -175,9 +181,12 @@ public partial class MainView : UserControl
             case Views.ProjectsWindow p: p.Closed += CloseOverlay; break;
             case Views.NotePropertiesWindow n: n.Closed += CloseOverlay; break;
             case Views.LyricsWindow l: l.Closed += CloseOverlay; break;
-            // 设置 / 关于 只读或即时生效，用浮层左上角返回关闭
+            // 设置页只读或即时生效，用浮层左上角返回关闭
             case Views.SettingsView:
-            case Views.AboutView:
+                break;
+            // 关于页自绘页头，返回按钮由它自己发出
+            case Views.AboutView a:
+                a.BackRequested += () => CloseOverlay(false);
                 break;
         }
 

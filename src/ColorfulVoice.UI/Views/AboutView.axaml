@@ -1,82 +1,77 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:controls="using:ColorfulVoice.Controls"
              x:Class="ColorfulVoice.Views.AboutView"
-             Background="#FFFFFF"
              FontFamily="{StaticResource DefaultFontFamily}">
 
-  <ScrollViewer>
-    <StackPanel Margin="4,0,4,24" Spacing="10" MaxWidth="720" HorizontalAlignment="Stretch">
+  <!-- 海报式关于页：黑底 + 右侧洪崖洞线稿（代码绘制），左侧标题与版本 -->
+  <Panel Background="#0A0A0C">
+    <!-- 洪崖洞线稿：靠右铺满，压住画面下半部 -->
+    <controls:HongyaSketch x:Name="Sketch" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                           Width="820" Margin="0,40,-60,-40" Opacity="0.95" />
 
-      <StackPanel Spacing="6" Margin="6,8,0,6">
-        <TextBlock Text="ColorfulVoice" FontSize="30" FontWeight="Light" Foreground="#15151C" />
-        <TextBlock x:Name="VersionText" Text="0.1.0 Preview" FontSize="14" Foreground="#6E6E7A" />
-      </StackPanel>
+    <!-- 窄屏时线稿整体压在文字下面，需要一层暗化保证可读性（宽屏时几乎不可见） -->
+    <Border x:Name="Skrim" Background="#0A0A0C" Opacity="0" IsHitTestVisible="False" />
 
-      <arc:Card Padding="18,14">
-        <StackPanel Spacing="4">
-          <TextBlock Text="歌声合成器" FontSize="15" Foreground="#15151C" />
+    <!-- 返回：自绘页头，浮层顶栏已隐藏 -->
+    <Button x:Name="BackButton" Width="40" Height="40" Padding="0"
+            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,12,0,0"
+            Background="Transparent" BorderThickness="0" CornerRadius="20"
+            ToolTip.Tip="返回" Click="OnBackClick">
+      <PathIcon Width="20" Height="20" Data="{DynamicResource PhArrowLeft}"
+                Foreground="#EDEDF2" />
+    </Button>
+
+    <!-- 左侧内容：标题 + 版本 + 说明，垂直居中偏上 -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <Grid RowDefinitions="*,Auto" Margin="0">
+        <StackPanel x:Name="MainBlock" VerticalAlignment="Center" HorizontalAlignment="Left"
+                    Margin="48,0,0,0" MaxWidth="520" Spacing="10">
+
+          <Border x:Name="TitleSpacer" Height="0" />
+
+          <TextBlock x:Name="TitleText" Text="ColorfulVoice"
+                     FontSize="58" FontWeight="Light"
+                     Foreground="#FFFFFF" LetterSpacing="-1"
+                     FontFamily="{StaticResource DefaultFontFamily}" />
+
+          <TextBlock x:Name="VersionText"
+                     Text="0.1.0 Preview (Hongya)"
+                     FontSize="24" Foreground="#E8E8EE" />
+
+          <Border Height="1" Background="#2A2A32" Margin="0,14,0,10" MaxWidth="380"
+                  HorizontalAlignment="Left" />
+
+          <TextBlock Text="歌声合成器" FontSize="15" Foreground="#F2F2F6" />
           <TextBlock Text="引擎与宿主严格分离：NanoFish 负责合成，ColorfulVoice 只做编辑与播放。"
-                     FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
+                     FontSize="13" Foreground="#9A9AA8" TextWrapping="Wrap" MaxWidth="400" />
+
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Border Background="#1A1A20" CornerRadius="8" Padding="9,4">
+              <TextBlock x:Name="EngineChip" Text="NanoFish" FontSize="11" Foreground="#B9B9C6" />
+            </Border>
+            <Border Background="#1A1A20" CornerRadius="8" Padding="9,4">
+              <TextBlock x:Name="HostChip" Text="Avalonia 12" FontSize="11" Foreground="#B9B9C6" />
+            </Border>
+            <Border Background="#1A1A20" CornerRadius="8" Padding="9,4">
+              <TextBlock x:Name="AudioChip" Text="miniaudio" FontSize="11" Foreground="#B9B9C6" />
+            </Border>
+          </StackPanel>
         </StackPanel>
-      </arc:Card>
 
-      <arc:Card Padding="18,14">
-        <StackPanel Spacing="12">
-          <TextBlock Text="组成" FontSize="13" FontWeight="SemiBold" Foreground="#4A5578" />
-
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhMusicNotes}" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Spacing="2">
-              <TextBlock Text="NanoFish" FontSize="14" Foreground="#15151C" />
-              <TextBlock x:Name="EngineText" Text="Rust 引擎（cdylib / C ABI）"
-                         FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
-            </StackPanel>
-          </Grid>
-
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhPalette}" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Spacing="2">
-              <TextBlock Text="ColorfulVoice" FontSize="14" Foreground="#15151C" />
-              <TextBlock x:Name="HostText" Text="Avalonia 12 + TKCode.Arc"
-                         FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
-            </StackPanel>
-          </Grid>
-
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhWaveform}" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Spacing="2">
-              <TextBlock Text="音频" FontSize="14" Foreground="#15151C" />
-              <TextBlock x:Name="AudioText" Text="miniaudio（AAudio / OpenSL）"
-                         FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
-            </StackPanel>
-          </Grid>
+        <!-- 底部：格式与数据目录，弱化处理 -->
+        <StackPanel x:Name="FooterBlock" Grid.Row="1" Margin="48,0,48,26" Spacing="6">
+          <TextBlock x:Name="FormatsText"
+                     Text="UST 工程（.ust / .zip）· UTAU 音源（CV / VCV / CVVC）· 导出 16-bit WAV"
+                     FontSize="11" Foreground="#6E6E7C" TextWrapping="Wrap" />
+          <TextBlock x:Name="CreditsText"
+                     Text="Phosphor Icons · Avalonia · TKCode.Arc · SkiaSharp · miniaudio"
+                     FontSize="11" Foreground="#4E4E5A" TextWrapping="Wrap" />
+          <TextBlock x:Name="PathsText" Text="" FontSize="11" Foreground="#4E4E5A"
+                     TextWrapping="Wrap" />
         </StackPanel>
-      </arc:Card>
-
-      <arc:Card Padding="18,14">
-        <StackPanel Spacing="10">
-          <TextBlock Text="支持的格式" FontSize="13" FontWeight="SemiBold" Foreground="#4A5578" />
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhFolderSimple}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="UST 工程（单文件或 zip）· UTAU 音源（oto.ini，CV / VCV / CVVC）"
-                       FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" VerticalAlignment="Center" />
-          </Grid>
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhSpeakerHigh}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="导出 16-bit 单声道 WAV"
-                       FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" VerticalAlignment="Center" />
-          </Grid>
-        </StackPanel>
-      </arc:Card>
-
-      <arc:Alert Tone="Info" Title="开源组件">
-        <TextBlock TextWrapping="Wrap" FontSize="12"
-                   Text="Phosphor Icons (MIT) · Avalonia (MIT) · TKCode.Arc (MIT) · SkiaSharp (MIT) · miniaudio (public domain)" />
-      </arc:Alert>
-
-      <TextBlock x:Name="PathsText" FontSize="11" Foreground="#A0A4B0"
-                 TextWrapping="Wrap" Margin="6,4,0,0" />
-    </StackPanel>
-  </ScrollViewer>
+      </Grid>
+    </ScrollViewer>
+  </Panel>
 </UserControl>
