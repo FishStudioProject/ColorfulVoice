@@ -4,7 +4,7 @@
                  x:Class="ColorfulVoice.Views.NotePropertiesWindow">
   <StackPanel Margin="20" Spacing="12">
     <TextBlock Text="歌词" Foreground="#6E6E7A" FontSize="12" />
-    <TextBox x:Name="LyricBox" FontSize="16" />
+    <arc:Input x:Name="LyricBox" FontSize="16" Watermark="ka / か / a" />
 
     <Grid ColumnDefinitions="*,12,*">
       <StackPanel Spacing="4">

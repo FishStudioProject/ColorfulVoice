@@ -10,9 +10,9 @@
                  Foreground="#6E6E7A" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
 
-    <TextBox x:Name="LyricsBox" Grid.Row="1" Margin="0,12,0,0"
-             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"
-             Watermark="a i u e o&#x0a;ka ki ku ke ko" />
+    <arc:Textarea x:Name="LyricsBox" Grid.Row="1" Margin="0,12,0,0"
+                 AcceptsReturn="True" TextWrapping="Wrap" FrameMinHeight="160"
+                 Watermark="a i u e o&#x0a;ka ki ku ke ko" />
     <TextBlock x:Name="CountText" Grid.Row="2" Margin="0,8,0,0"
                FontSize="12" Foreground="#8A8A96" VerticalAlignment="Top" Text="" />
 

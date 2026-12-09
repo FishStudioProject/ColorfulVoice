@@ -488,6 +488,22 @@ public partial class MainView : UserControl
         }
     }
 
+    private void OnViewRollClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        Roll.IsVisible = true;
+        Waveform.IsVisible = false;
+        RollTab.Variant = TKCode.Arc.ButtonVariant.Primary;
+        WaveTab.Variant = TKCode.Arc.ButtonVariant.Ghost;
+    }
+
+    private void OnViewWaveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        Roll.IsVisible = false;
+        Waveform.IsVisible = true;
+        RollTab.Variant = TKCode.Arc.ButtonVariant.Ghost;
+        WaveTab.Variant = TKCode.Arc.ButtonVariant.Primary;
+    }
+
     private void OnBreathToggle(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         var on = (sender as MenuItem)?.IsChecked == true;

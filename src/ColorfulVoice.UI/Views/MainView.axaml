@@ -81,8 +81,8 @@
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhDotsthree}" />
           <Button.Flyout>
             <MenuFlyout>
-              <MenuItem Header="音源管理器…" Click="OnBankClick" />
-              <MenuItem Header="批量歌词…" Click="OnLyricsClick" />
+              <MenuItem Header="音源管理…" Click="OnBankClick" />
+              <MenuItem Header="歌词（うた）…" Click="OnLyricsClick" />
               <MenuItem Header="呼吸音（br）" ToggleType="CheckBox" Click="OnBreathToggle" />
               <MenuItem Header="保存 UST" Click="OnSaveClick" />
             </MenuFlyout>
@@ -91,18 +91,21 @@
       </StackPanel>
     </Grid>
 
-    <TabControl Grid.Row="1" Padding="0">
-      <TabItem Header="钢琴卷帘">
-        <Border CornerRadius="8" ClipToBounds="True" BorderBrush="#E4E6EF" BorderThickness="1">
+    <Grid Grid.Row="1" RowDefinitions="Auto,*">
+      <StackPanel x:Name="ViewSwitch" Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
+        <arc:Button x:Name="RollTab" Variant="Primary" Size="Small" Content="钢琴卷帘" Click="OnViewRollClick" />
+        <arc:Button x:Name="WaveTab" Variant="Ghost" Size="Small" Content="波形" Click="OnViewWaveClick" />
+      </StackPanel>
+
+      <Border Grid.Row="1" CornerRadius="8" ClipToBounds="True"
+              BorderBrush="#E4E6EF" BorderThickness="1">
+        <Panel>
           <controls:PianoRoll x:Name="Roll" />
-        </Border>
-      </TabItem>
-      <TabItem Header="波形">
-        <Border CornerRadius="8" ClipToBounds="True" BorderBrush="#E4E6EF" BorderThickness="1">
-          <controls:WaveformView x:Name="Waveform" />
-        </Border>
-      </TabItem>
-    </TabControl>
+          <controls:WaveformView x:Name="Waveform" IsVisible="False" />
+        </Panel>
+      </Border>
+    </Grid>
+
 
     <!-- 底部条：左端「うた」入口（同 PaintVoice 把歌词输入放在时间条左侧） -->
     <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="2,10,0,0">

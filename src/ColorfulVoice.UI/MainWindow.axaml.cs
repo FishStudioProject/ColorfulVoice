@@ -12,6 +12,7 @@ public partial class MainWindow : Window
 
     public void OpenUst(string path) => View.OpenUst(path);
 
+
     public void ShowMorePage() => View.ShowMorePage();
 
     public void SeekPreview(long tick) => View.SeekPreview(tick);
