@@ -85,16 +85,6 @@
 
     <!-- 底部导航：点击「…」向上展开菜单 -->
     <StackPanel Grid.Row="1" x:Name="DockHost" HorizontalAlignment="Center" Spacing="8" Margin="0,16,0,24">
-      <Border x:Name="DockMenu" IsVisible="False"
-              Background="#FFFFFF" BorderBrush="#E3E5EE" BorderThickness="1"
-              CornerRadius="18" Padding="8" HorizontalAlignment="Stretch">
-        <StackPanel Spacing="4" Width="200">
-          <arc:Button Content="音源管理…" Variant="Ghost" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Left" Click="OnVoicebankClick" />
-          <arc:Button Content="关于 ColorfulVoice" Variant="Ghost" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Left" Click="OnAboutClick" />
-        </StackPanel>
-      </Border>
 
       <Border Background="#F2F3F7" BorderBrush="#E3E5EE" BorderThickness="1"
               CornerRadius="28" Padding="8,6">
@@ -103,10 +93,10 @@
                       HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <PathIcon Width="20" Height="20" Data="{DynamicResource PhHouse}" />
           </arc:Button>
-          <arc:Button x:Name="MoreToggle" ToolTip.Tip="更多" Variant="Ghost" Size="Small"
+          <arc:Button ToolTip.Tip="更多" Variant="Ghost" Size="Small"
                       Width="44" Height="44" Padding="0"
                       HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                      Click="OnMoreToggle">
+                      Click="OnMoreClick">
             <PathIcon Width="20" Height="20" Data="{DynamicResource PhDotsthree}" />
           </arc:Button>
         </StackPanel>

@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="ColorfulVoice.Views.MoreView"
+             Background="#FFFFFF"
+             FontFamily="{StaticResource DefaultFontFamily}">
+
+  <UserControl.Styles>
+    <Style Selector="arc|Button.card">
+      <Setter Property="Background" Value="#F7F8FC" />
+      <Setter Property="BorderBrush" Value="#E3E5EE" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*" Margin="28,24,28,20">
+    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,20">
+      <arc:Button Variant="Ghost" Size="Small" Width="40" Height="40" Padding="0"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  Click="OnBackClick" ToolTip.Tip="返回">
+        <PathIcon Width="18" Height="18" Data="{DynamicResource PhHouse}" />
+      </arc:Button>
+      <TextBlock Grid.Column="1" Text="更多" FontSize="26" FontWeight="SemiBold"
+                 Foreground="#15151C" VerticalAlignment="Center" Margin="8,0,0,0" />
+    </Grid>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="10">
+        <arc:Button Classes="card" Variant="Secondary" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left" Padding="18,14" Click="OnVoicebankClick">
+          <StackPanel Orientation="Horizontal" Spacing="14">
+            <PathIcon Width="22" Height="22" Data="{DynamicResource PhMusicnotes}" />
+            <StackPanel Spacing="2">
+              <TextBlock Text="音源管理" FontSize="17" />
+              <TextBlock Text="导入文件夹 / zip，切换音源" FontSize="13" Foreground="#6E6E7A" />
+            </StackPanel>
+          </StackPanel>
+        </arc:Button>
+
+        <arc:Button Classes="card" Variant="Secondary" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left" Padding="18,14" Click="OnAboutClick">
+          <StackPanel Orientation="Horizontal" Spacing="14">
+            <PathIcon Width="22" Height="22" Data="{DynamicResource PhInfo}" />
+            <StackPanel Spacing="2">
+              <TextBlock Text="关于 ColorfulVoice" FontSize="17" />
+              <TextBlock Text="0.1.0 Preview · Avalonia 12 + TKCode.Arc" FontSize="13" Foreground="#6E6E7A" />
+            </StackPanel>
+          </StackPanel>
+        </arc:Button>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

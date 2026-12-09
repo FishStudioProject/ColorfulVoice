@@ -31,6 +31,9 @@ public partial class MainView : UserControl
         Home.ContinueProject += OnContinueProject;
         Home.ImportProject += async () => await PickAndOpenUst();
         Home.VoicebankRequested += () => OnBankClick(this, new RoutedEventArgs());
+        Home.MoreRequested += ShowMore;
+        More.BackRequested += ShowHome;
+        More.VoicebankRequested += () => OnBankClick(this, new RoutedEventArgs());
 
         BuildDemoNotes();
         Roll.Notes = _notes;
@@ -156,9 +159,26 @@ public partial class MainView : UserControl
         await ShowOverlayAsync(view, "最近项目");
     }
 
+    public void ShowMorePage() => ShowMore();
+
+    private void ShowMore()
+    {
+        Home.IsVisible = false;
+        Editor.IsVisible = false;
+        More.IsVisible = true;
+    }
+
+    private void ShowHome()
+    {
+        More.IsVisible = false;
+        Editor.IsVisible = false;
+        Home.IsVisible = true;
+    }
+
     private void ShowEditor()
     {
         Home.IsVisible = false;
+        More.IsVisible = false;
         Editor.IsVisible = true;
         Roll.FitToNotes();
         UpdateHeaderInfo();

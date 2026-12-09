@@ -63,6 +63,10 @@ if (sizeIndex >= 0 && sizeIndex + 1 < args.Length)
 }
 var window = new MainWindow { Width = width, Height = height };
 window.Show();
+if (args.Contains("--more"))
+{
+    window.ShowMorePage();
+}
 if (args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal))
 {
     window.OpenUst(args[1]);
