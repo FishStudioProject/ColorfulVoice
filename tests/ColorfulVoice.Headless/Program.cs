@@ -151,9 +151,22 @@ static int SelfTest()
     return failures == 0 ? 0 : 1;
 }
 
+static string FindEngineTestData()
+{
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+    {
+        var candidate = Path.Combine(dir.FullName, "NanoFish", "tests", "data");
+        if (Directory.Exists(candidate))
+        {
+            return candidate;
+        }
+    }
+    return "/root/workspace/NanoFish/tests/data";
+}
+
 static int AudioTest()
 {
-    var root = "/root/workspace/ColorfulVoice/NanoFish/tests/data";
+    var root = FindEngineTestData();
     var ust = Path.Combine(root, "demo.ust");
     var oto = Path.Combine(root, "voicebank", "oto.ini");
     var dir = Path.Combine(root, "voicebank");
