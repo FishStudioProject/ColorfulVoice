@@ -402,11 +402,20 @@ public partial class MainView : UserControl
         {
             Title = "打开 UST 工程",
             AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("UST 工程") { Patterns = new[] { "*.ust" } } },
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("UST 工程 / 压缩包") { Patterns = new[] { "*.ust", "*.zip" } },
+                new FilePickerFileType("UST 工程") { Patterns = new[] { "*.ust" } },
+            },
         });
         if (files.Count > 0)
         {
-            OpenUst(await Services.FileStaging.StageReadAsync(files[0]));
+            var imported = await Services.UstImporter.ImportAsync(files[0]);
+            OpenUst(imported.UstPath);
+            if (imported.FromZip)
+            {
+                StatusText.Text += $"（来自 zip，附带 {imported.ExtraFiles} 个文件）";
+            }
             ShowEditor();
         }
     }
@@ -554,11 +563,16 @@ public partial class MainView : UserControl
                 System.IO.Path.Combine(dir, "voicebank", "oto.ini"),
             };
             _otoPath = candidates.FirstOrDefault(System.IO.File.Exists);
+            var usedLibraryBank = false;
             if (_otoPath is null)
             {
                 // 工程目录没有音源时，回退到音源库里上次选的音源
                 var current = Services.VoicebankStore.Current;
-                _otoPath = current is not null && System.IO.File.Exists(current.OtoPath) ? current.OtoPath : null;
+                if (current is not null && System.IO.File.Exists(current.OtoPath))
+                {
+                    _otoPath = current.OtoPath;
+                    usedLibraryBank = true;
+                }
             }
             _voiceDir = _otoPath is null ? null : System.IO.Path.GetDirectoryName(_otoPath);
             _rendered?.Dispose();
@@ -566,8 +580,10 @@ public partial class MainView : UserControl
             Roll.FitToNotes();
             UpdateHeaderInfo();
             StatusText.Text = _otoPath is null
-                ? $"已加载 {doc.Notes.Count} 个音符 · 未找到 oto.ini，无法试听"
-                : $"已加载 {doc.Notes.Count} 个音符 · 双击空白添加音符";
+                ? $"已加载 {doc.Notes.Count} 个音符 · 未找到 oto.ini，去「更多 → 音源管理」安装音源"
+                : usedLibraryBank
+                    ? $"已加载 {doc.Notes.Count} 个音符 · 使用音源库：{System.IO.Path.GetFileName(_voiceDir)}"
+                    : $"已加载 {doc.Notes.Count} 个音符 · 双击空白添加音符";
             RecentProjects.Add(path);
             ShowEditor();
         }

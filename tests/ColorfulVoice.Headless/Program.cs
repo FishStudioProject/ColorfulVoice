@@ -23,6 +23,26 @@ if (args.Contains("--bank-test"))
     return BankTest(args);
 }
 
+if (args.Contains("--ust-zip-test"))
+{
+    var src = Path.Combine(FindEngineTestData(), "demo.ust");
+    var work = Path.Combine(Path.GetTempPath(), "ustzip-src-" + Guid.NewGuid().ToString("N")[..8]);
+    var inner = Path.Combine(work, "song");
+    Directory.CreateDirectory(inner);
+    File.Copy(src, Path.Combine(inner, "song.ust"));
+    File.WriteAllText(Path.Combine(inner, "readme.txt"), "hello");
+    var zip = Path.Combine(Path.GetTempPath(), "song-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+    System.IO.Compression.ZipFile.CreateFromDirectory(work, zip, System.IO.Compression.CompressionLevel.Fastest, false);
+
+    var result = ColorfulVoice.Services.UstImporter.ImportFromLocal(zip, "song.zip");
+    var notes = NanoFish.Interop.UstLoader.Load(result.UstPath).Notes.Count;
+    Console.WriteLine($"导入: zip={result.FromZip} 附带={result.ExtraFiles} 音符={notes} 路径={result.UstPath}");
+    var ok = result.FromZip && result.ExtraFiles >= 1 && notes > 0 && File.Exists(result.UstPath);
+    try { Directory.Delete(work, true); } catch { }
+    Console.WriteLine(ok ? "UST 导入自检通过" : "UST 导入自检失败");
+    return ok ? 0 : 1;
+}
+
 if (args.Contains("--bank-seed"))
 {
     var dir = Path.Combine(Path.GetTempPath(), "cv-seed-" + Guid.NewGuid().ToString("N")[..8]);
