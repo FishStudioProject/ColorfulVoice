@@ -353,7 +353,7 @@ public partial class MainView : UserControl
             _player.Load(_rendered.Samples);
             _player.Start();
             _playTimer.Start();
-            PlayButton.Content = "⏸ 停止";
+            SetPlayingChrome(true);
             Roll.Seek(0);
 
             if (peak < 0.001f)
@@ -383,6 +383,7 @@ public partial class MainView : UserControl
         _player.Pump();
         var ticks = _player.PositionSeconds * (Roll.Tempo / 60.0) * 480.0;
         Roll.Seek((long)ticks);
+        PositionText.Text = FormatTime(_player.PositionSeconds);
         if (_player.Finished)
         {
             StopPlayback();
@@ -395,7 +396,7 @@ public partial class MainView : UserControl
         _playTimer.Stop();
         _player?.Dispose();
         _player = null;
-        PlayButton.Content = "▶ 预览";
+        SetPlayingChrome(false);
     }
 
     private async Task PickAndOpenUst()
@@ -487,6 +488,77 @@ public partial class MainView : UserControl
             StatusText.Text = $"打开属性失败：{ex.Message}";
         }
     }
+
+    private void SetTool(PianoRoll.EditTool tool)
+    {
+        Roll.Tool = tool;
+        MarkActive(PenTool, tool == PianoRoll.EditTool.Pen);
+        MarkActive(SelectTool, tool == PianoRoll.EditTool.Select);
+        MarkActive(EraserTool, tool == PianoRoll.EditTool.Eraser);
+        StatusText.Text = tool switch
+        {
+            PianoRoll.EditTool.Pen => "画笔：空白处拖动可画音符",
+            PianoRoll.EditTool.Select => "选择：框选后可拖动移动",
+            _ => "橡皮：在音符上划过即可删除",
+        };
+    }
+
+    private static void MarkActive(Control button, bool active) =>
+        button.Classes.Set("active", active);
+
+    private void OnPenToolClick(object? sender, RoutedEventArgs e) => SetTool(PianoRoll.EditTool.Pen);
+
+    private void OnSelectToolClick(object? sender, RoutedEventArgs e) => SetTool(PianoRoll.EditTool.Select);
+
+    private void OnEraserToolClick(object? sender, RoutedEventArgs e) => SetTool(PianoRoll.EditTool.Eraser);
+
+    private static readonly long[] SnapSteps = { 120, 60, 30, 15 };
+    private static readonly string[] SnapNames = { "1/4", "1/8", "1/16", "1/32" };
+    private int _snapIndex = 2;
+
+    private void OnSnapCycleClick(object? sender, RoutedEventArgs e)
+    {
+        _snapIndex = (_snapIndex + 1) % SnapSteps.Length;
+        Roll.SnapTicks = SnapSteps[_snapIndex];
+        if (sender is ContentControl cc)
+        {
+            cc.Content = SnapNames[_snapIndex];
+        }
+        StatusText.Text = $"吸附单位：{SnapNames[_snapIndex]} 拍";
+    }
+
+    private static string FormatTime(double seconds)
+    {
+        var total = (int)Math.Round(seconds * 10);
+        return $"{total / 600:000}:{total / 10 % 60:00}.{total % 10}";
+    }
+
+    private void SetPlayingChrome(bool playing)
+    {
+        MarkActive(BottomPlayButton, playing);
+        ToolTip.SetTip(BottomPlayButton, playing ? "停止" : "播放");
+    }
+
+    private void OnRewindClick(object? sender, RoutedEventArgs e)
+    {
+        Roll.Seek(0);
+        PositionText.Text = "000:00.0";
+    }
+
+    private bool _loop;
+
+    private void OnLoopClick(object? sender, RoutedEventArgs e)
+    {
+        _loop = !_loop;
+        MarkActive(LoopButton, _loop);
+        StatusText.Text = _loop ? "循环播放已开启" : "循环播放已关闭";
+    }
+
+    private void OnZoomInClick(object? sender, RoutedEventArgs e) => Roll.ZoomBy(1.4);
+
+    private void OnZoomOutClick(object? sender, RoutedEventArgs e) => Roll.ZoomBy(1 / 1.4);
+
+    private void OnZoomFitClick(object? sender, RoutedEventArgs e) => Roll.FitToNotes();
 
     private void OnViewRollClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

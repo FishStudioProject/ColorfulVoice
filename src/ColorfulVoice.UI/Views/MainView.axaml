@@ -92,10 +92,45 @@
     </Grid>
 
     <Grid Grid.Row="1" RowDefinitions="Auto,*">
-      <StackPanel x:Name="ViewSwitch" Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
-        <arc:Button x:Name="RollTab" Variant="Primary" Size="Small" Content="钢琴卷帘" Click="OnViewRollClick" />
-        <arc:Button x:Name="WaveTab" Variant="Ghost" Size="Small" Content="波形" Click="OnViewWaveClick" />
-      </StackPanel>
+      <!-- 工具条：视图 / 工具 / 吸附 / 缩放（同 OpenUtau 的编辑条） -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <arc:Button x:Name="RollTab" Variant="Primary" Size="Small" Content="钢琴卷帘" Click="OnViewRollClick" />
+          <arc:Button x:Name="WaveTab" Variant="Ghost" Size="Small" Content="波形" Click="OnViewWaveClick" />
+
+          <Border Width="1" Background="#E4E6EF" Margin="6,6" />
+
+          <arc:Button x:Name="PenTool" Variant="Ghost" Size="Small" Classes="tool active"
+                      ToolTip.Tip="画笔：在空白处拖动画音符" Click="OnPenToolClick">
+            <PathIcon Width="16" Height="16" Data="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+          </arc:Button>
+          <arc:Button x:Name="SelectTool" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="选择：框选并移动音符" Click="OnSelectToolClick">
+            <PathIcon Width="16" Height="16" Data="M7 2l10 9h-6l4 9-2 1-4-9-4 5V2z" />
+          </arc:Button>
+          <arc:Button x:Name="EraserTool" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="橡皮：划过来删除音符" Click="OnEraserToolClick">
+            <PathIcon Width="16" Height="16" Data="M16.24 3.56l4.2 4.2a1.5 1.5 0 0 1 0 2.12l-8.49 8.49H7.05l-3.5-3.5a1.5 1.5 0 0 1 0-2.12l8.49-8.49a1.5 1.5 0 0 1 2.12 0zM4 20h16v2H4z" />
+          </arc:Button>
+
+          <Border Width="1" Background="#E4E6EF" Margin="6,6" />
+
+          <TextBlock Text="吸附" FontSize="11" Foreground="#8A8F9E" VerticalAlignment="Center" />
+          <arc:Button Variant="Ghost" Size="Small" Content="1/16" ToolTip.Tip="切换吸附单位" Click="OnSnapCycleClick" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <arc:Button Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="缩小" Click="OnZoomOutClick">
+            <PathIcon Width="16" Height="16" Data="M5 11h10v2H5z" />
+          </arc:Button>
+          <arc:Button Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="放大" Click="OnZoomInClick">
+            <PathIcon Width="16" Height="16" Data="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
+          </arc:Button>
+          <arc:Button Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="适应窗口" Click="OnZoomFitClick">
+            <PathIcon Width="16" Height="16" Data="M4 4h6v2H6v4H4V4Zm10 0h6v6h-2V6h-4V4ZM4 14h2v4h4v2H4v-6Zm14 0h2v6h-6v-2h4v-4Z" />
+          </arc:Button>
+        </StackPanel>
+      </Grid>
 
       <Border Grid.Row="1" CornerRadius="8" ClipToBounds="True"
               BorderBrush="#E4E6EF" BorderThickness="1">
@@ -107,16 +142,36 @@
     </Grid>
 
 
-    <!-- 底部条：左端「うた」入口（同 PaintVoice 把歌词输入放在时间条左侧） -->
-    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="2,10,0,0">
+    <!-- 底部控制条：うた入口 / 播放控制 / 位置与状态（同 OpenUtau 的播放条） -->
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,10,0,0">
       <arc:Button x:Name="LyricsButton" Variant="Secondary" Size="Small"
                   Content="うた" ToolTip.Tip="输入歌词（按顺序填到音符上）"
                   Click="OnLyricsClick" VerticalAlignment="Center" />
-      <TextBlock x:Name="StatusText" Grid.Column="1" Margin="10,0,0,0"
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0"
+                  VerticalAlignment="Center">
+        <arc:Button Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="回到开头" Click="OnRewindClick">
+          <PathIcon Width="16" Height="16" Data="M6 6h2v12H6zM20 6v12l-9-6z" />
+        </arc:Button>
+        <arc:Button x:Name="BottomPlayButton" Variant="Ghost" Size="Small" Classes="tool"
+                    ToolTip.Tip="播放 / 停止" Click="OnPlayClick">
+          <PathIcon Width="16" Height="16" Data="M8 5v14l11-7z" />
+        </arc:Button>
+        <arc:Button x:Name="LoopButton" Variant="Ghost" Size="Small" Classes="tool"
+                    ToolTip.Tip="循环播放" Click="OnLoopClick">
+          <PathIcon Width="16" Height="16" Data="M7 7h10v3l4-4-4-4v3H5v6h2V7Zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4Z" />
+        </arc:Button>
+      </StackPanel>
+
+      <TextBlock x:Name="StatusText" Grid.Column="2" Margin="12,0,0,0"
                  VerticalAlignment="Center"
                  FontSize="12" Foreground="#8A8F9E"
                  TextTrimming="CharacterEllipsis"
                  Text="正在调用 NanoFish…" />
+
+      <TextBlock x:Name="PositionText" Grid.Column="3" Margin="8,0,0,0"
+                 VerticalAlignment="Center"
+                 FontSize="12" Foreground="#6E7280" Text="000:00.0" />
     </Grid>
     </Grid>
 

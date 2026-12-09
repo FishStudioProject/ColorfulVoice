@@ -11,6 +11,8 @@ namespace ColorfulVoice.Controls;
 /// <summary>
 /// Skia 自绘钢琴卷帘（Phase 2.2）。
 ///
+/// 工具：画笔绘制 / 选择框选 / 橡皮擦除（同 OpenUtau 的工具条）。
+///
 /// 交互对齐 PaintVoice：
 /// * 空白处按下拖拽 = 直接画出音符并拖出时值；
 /// * 拖音符本体 = 移动（吸附 1/4 拍与半音）；
@@ -67,7 +69,29 @@ public sealed class PianoRoll : Control
     public static readonly StyledProperty<IReadOnlyList<PianoNote>> NotesProperty =
         AvaloniaProperty.Register<PianoRoll, IReadOnlyList<PianoNote>>(nameof(Notes), Array.Empty<PianoNote>());
 
-    private enum DragMode { None, Move, Resize, Create, Pinch, BoxSelect, PitchPoint }
+    private enum DragMode { None, Move, Resize, Create, Pinch, BoxSelect, PitchPoint, Erase }
+
+    /// <summary>编辑工具（同 OpenUtau 的工具切换）。</summary>
+    public enum EditTool { Select, Pen, Eraser }
+
+    private EditTool _tool = EditTool.Pen;
+
+    /// <summary>当前工具：选择移动 / 画笔绘制 / 橡皮擦除。</summary>
+    public EditTool Tool
+    {
+        get => _tool;
+        set
+        {
+            _tool = value;
+            Cursor = new Cursor(value switch
+            {
+                EditTool.Pen => StandardCursorType.Cross,
+                EditTool.Eraser => StandardCursorType.Hand,
+                _ => StandardCursorType.Arrow,
+            });
+            InvalidateVisual();
+        }
+    }
 
     private readonly PianoRollLayout _layout = new();
     private readonly Dictionary<int, Point> _pointers = new();
@@ -135,6 +159,13 @@ public sealed class PianoRoll : Control
     {
         get => _layout.SnapTicks;
         set => _layout.SnapTicks = Math.Max(1, value);
+    }
+
+    /// <summary>以视图中心为锚点缩放。</summary>
+    public void ZoomBy(double factor)
+    {
+        _layout.ZoomAt(Bounds.Width / 2 + _layout.KeyboardWidth / 2, factor);
+        InvalidateVisual();
     }
 
     /// <summary>把视图滚动到音符范围（首次加载时调用）。</summary>
@@ -567,10 +598,47 @@ public sealed class PianoRoll : Control
             return;
         }
 
-        // PaintVoice 式：在空白处按下就开始"画"音符，拖动决定长度与音高
+        if (_tool == EditTool.Eraser)
+        {
+            PushUndo();
+            _selection.Clear();
+            Selected = null;
+            _mode = DragMode.Erase;
+            EraseAt(p);
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
+
+        if (_tool == EditTool.Select)
+        {
+            _boxStart = p;
+            _box = new Rect(p.X, p.Y, 0, 0);
+            _mode = DragMode.BoxSelect;
+            _selection.Clear();
+            e.Pointer.Capture(this);
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
+
+        // 画笔：在空白处按下就开始"画"音符，拖动决定长度与音高
         BeginDrawNote(p);
         e.Pointer.Capture(this);
         e.Handled = true;
+    }
+
+    /// <summary>擦除落在坐标下的音符。</summary>
+    private void EraseAt(Point p)
+    {
+        var (hit, _) = _layout.HitTest(Notes, p.X, p.Y);
+        if (hit is null || Notes is not List<PianoNote> list)
+        {
+            return;
+        }
+        list.Remove(hit);
+        _selection.Remove(hit);
+        InvalidateVisual();
     }
 
     /// <summary>开始绘制：按下时创建一个音符（供指针事件与测试复用）。</summary>
@@ -750,6 +818,11 @@ public sealed class PianoRoll : Control
             case DragMode.Create when _created is not null:
             {
                 UpdateDrawNote(p);
+                break;
+            }
+            case DragMode.Erase:
+            {
+                EraseAt(p);
                 break;
             }
             case DragMode.None:
