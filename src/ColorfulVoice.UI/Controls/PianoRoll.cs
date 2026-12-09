@@ -28,10 +28,32 @@ public sealed class PianoRoll : Control
     private static readonly IBrush KeyboardWhite = new SolidColorBrush(Color.Parse("#FFFFFF"));
     private static readonly IBrush KeyboardBlack = new SolidColorBrush(Color.Parse("#2B2B36"));
     private static readonly IBrush KeyLabel = new SolidColorBrush(Color.Parse("#8A8A96"));
-    private static readonly IBrush NoteFill = new SolidColorBrush(Color.Parse("#7C8FD8"));
-    private static readonly IBrush NoteSelected = new SolidColorBrush(Color.Parse("#F2B35C"));
+    // PaintVoice 风格：渐变音符块 + 白字居中 + 细描边
+    private static readonly IBrush NoteFill = new LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0.5, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+        GradientStops =
+        {
+            new GradientStop(Color.Parse("#8FA0E6"), 0),
+            new GradientStop(Color.Parse("#6C7FD0"), 1),
+        },
+    };
+    private static readonly IBrush NoteSelected = new LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0.5, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+        GradientStops =
+        {
+            new GradientStop(Color.Parse("#F7C06A"), 0),
+            new GradientStop(Color.Parse("#E39B3A"), 1),
+        },
+    };
+    private static readonly IBrush NoteRest = new SolidColorBrush(Color.Parse("#C9CEDB"));
     private static readonly IBrush NoteText = new SolidColorBrush(Color.Parse("#FFFFFF"));
-    private static readonly IBrush NoteTextOnSelected = new SolidColorBrush(Color.Parse("#101018"));
+    private static readonly IBrush NoteTextOnSelected = new SolidColorBrush(Color.Parse("#3A2A10"));
+    private static readonly Pen NoteBorder = new(new SolidColorBrush(Color.Parse("#5D6FBF")), 1);
+    private static readonly Pen NoteBorderSelected = new(new SolidColorBrush(Color.Parse("#C9822F")), 1.5);
     private static readonly Pen GridPen = new(new SolidColorBrush(Color.Parse("#E9EAF1")), 1);
     private static readonly Pen BeatPen = new(new SolidColorBrush(Color.Parse("#DCDEE9")), 1);
     private static readonly Pen BarPen = new(new SolidColorBrush(Color.Parse("#C6CAD9")), 1.5);
@@ -172,7 +194,7 @@ public sealed class PianoRoll : Control
         // 空工程提示
         if (Notes.Count == 0)
         {
-            var hint = GetText("双击空白处添加音符，双击音符编辑属性", 13, new SolidColorBrush(Color.Parse("#9AA0AE")));
+            var hint = GetText("在空白处拖动即可画出音符，双击音符编辑属性", 13, new SolidColorBrush(Color.Parse("#9AA0AE")));
             context.DrawText(hint, new Point((w - hint.Width) / 2, (h - hint.Height) / 2));
         }
     }
@@ -237,30 +259,64 @@ public sealed class PianoRoll : Control
                 continue;
             }
 
-            var width = Math.Max(4, right - x);
-            var rect = new Rect(x + 1, y + 1, width - 2, _layout.RowHeight - 2);
-            var fill = _selection.Contains(n) ? NoteSelected : NoteFill;
-            context.DrawRectangle(fill, null, rect, 4, 4);
-            // 右边缘留一条深色把手，提示"可拖拽改时值"
-            context.DrawLine(EdgePen, new Point(rect.Right - 2, rect.Top + 3), new Point(rect.Right - 2, rect.Bottom - 3));
+            var width = Math.Max(5, right - x);
+            var height = _layout.RowHeight - 2;
+            var rect = new Rect(x + 1, y + 1, Math.Max(4, width - 2), height);
+            var selected = _selection.Contains(n);
+            var isRest = n.Lyric is "R" or "r" or "-";
+            var fill = selected ? NoteSelected : isRest ? NoteRest : NoteFill;
+            var border = selected ? NoteBorderSelected : NoteBorder;
 
-            if (width > 18)
+            // 主体：小圆角，PaintVoice 的块状感
+            var radius = Math.Min(6, rect.Height / 2);
+            context.DrawRectangle(fill, border, rect, radius, radius);
+
+            // 高光：顶部一条淡色线，让块面更像"有厚度"
+            if (rect.Width > 10 && rect.Height > 14)
             {
-                var text = GetText(n.Lyric, 11, _selection.Contains(n) ? NoteTextOnSelected : NoteText);
-                if (text.Width < width - 10)
+                var gleam = new SolidColorBrush(Color.Parse(selected ? "#40FFFFFF" : "#33FFFFFF"));
+                context.DrawRectangle(gleam, null, new Rect(rect.X + 3, rect.Y + 2, Math.Max(1, rect.Width - 6), 1.5), 1, 1);
+            }
+
+            // 右缘拖拽把手：短块时不画
+            if (rect.Width > 26)
+            {
+                var grip = new SolidColorBrush(Color.Parse(selected ? "#66FFFFFF" : "#4DFFFFFF"));
+                context.DrawRectangle(grip, null,
+                    new Rect(rect.Right - 4, rect.Y + 4, 2, Math.Max(2, rect.Height - 8)), 1, 1);
+            }
+
+            // 歌词：居中，宽度不够时降字号，再不够就不画
+            if (rect.Width < 14 || rect.Height < 12)
+            {
+                continue;
+            }
+
+            var label = isRest ? "—" : n.Lyric;
+            FormattedText? text = null;
+            foreach (var size in new[] { 11.0, 10.0, 9.0, 8.0 })
+            {
+                var candidate = GetText(label, size, selected ? NoteTextOnSelected : NoteText);
+                if (candidate.Width <= rect.Width - 8 || size <= 8.0)
                 {
-                    context.DrawText(text, new Point(x + 5, y + (_layout.RowHeight - text.Height) / 2));
+                    text = candidate;
+                    break;
                 }
-                else
-                {
-                    using (context.PushClip(new Rect(rect.X, rect.Y, rect.Width, rect.Height)))
-                    {
-                        context.DrawText(text, new Point(x + 5, y + (_layout.RowHeight - text.Height) / 2));
-                    }
-                }
+            }
+            if (text is null)
+            {
+                continue;
+            }
+
+            using (context.PushClip(rect))
+            {
+                context.DrawText(text, new Point(
+                    rect.X + (rect.Width - text.Width) / 2,
+                    rect.Y + (rect.Height - text.Height) / 2));
             }
         }
     }
+
 
     private double TicksPerMs => Tempo / 60.0 * 480.0 / 1000.0;
 
@@ -382,6 +438,9 @@ public sealed class PianoRoll : Control
     /// <summary>双击音符时触发（用于打开属性面板）。</summary>
     public event Action<PianoNote>? NoteDoubleClicked;
 
+    /// <summary>用鼠标/手指新画出一个音符后触发。</summary>
+    public event Action<PianoNote>? NoteCreated;
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -393,6 +452,15 @@ public sealed class PianoRoll : Control
             if (doubleHit is not null)
             {
                 NoteDoubleClicked?.Invoke(doubleHit);
+                e.Handled = true;
+                return;
+            }
+
+            // 双击空白：落一个默认长度的音符就结束，不再接着进入"绘制"
+            // （否则第一次按下的音符 + 第二次按下会连出两个）
+            if (doublePos.X >= _layout.KeyboardWidth)
+            {
+                CreateNoteAt(doublePos, _layout.SnapTicks);
                 e.Handled = true;
                 return;
             }
@@ -499,31 +567,108 @@ public sealed class PianoRoll : Control
             return;
         }
 
-        // PaintVoice 式：在空白处按下就开始"画"一个音符
+        // PaintVoice 式：在空白处按下就开始"画"音符，拖动决定长度与音高
+        BeginDrawNote(p);
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    /// <summary>开始绘制：按下时创建一个音符（供指针事件与测试复用）。</summary>
+    internal PianoNote BeginDrawNote(Point p)
+    {
+        var created = CreateNoteAt(p, _layout.SnapTicks, select: false);
+        _created = created;
+        _dragNote = created;
+        _mode = DragMode.Create;
+        _origStart = created.StartTick;
+        _dragOrigin = p;
+        InvalidateVisual();
+        return created;
+    }
+
+    /// <summary>拖动中：按当前坐标更新起点/长度/音高（支持向左画）。</summary>
+    internal void UpdateDrawNote(Point p)
+    {
+        if (_created is null)
+        {
+            return;
+        }
+        var current = _layout.Snap(_layout.XToTick(p.X));
+        var start = Math.Max(0, Math.Min(_origStart, current));
+        var end = Math.Max(_origStart, current);
+        _created.StartTick = start;
+        _created.LengthTicks = Math.Max(_layout.SnapTicks, end - start);
+        _created.NoteNum = Math.Clamp(_layout.YToNote(p.Y), 0, 127);
+        InvalidateVisual();
+    }
+
+    /// <summary>松开：保证最小长度、选中并通知宿主。</summary>
+    internal PianoNote? FinishDrawNote()
+    {
+        if (_created is null)
+        {
+            return null;
+        }
+        if (_created.LengthTicks < _layout.SnapTicks)
+        {
+            _created.LengthTicks = _layout.SnapTicks;
+        }
+        _selection.Clear();
+        _selection.Add(_created);
+        Selected = _created;
+        NoteCreated?.Invoke(_created);
+        InvalidateVisual();
+        return _created;
+    }
+
+    /// <summary>测试辅助：模拟一次"按下—拖动—松开"的绘制，返回新建音符。</summary>
+    public PianoNote SimulateDrawNote(double fromX, double fromY, double toX, double toY)
+    {
+        BeginDrawNote(new Point(fromX, fromY));
+        UpdateDrawNote(new Point(toX, toY));
+        return FinishDrawNote()!;
+    }
+
+    /// <summary>测试辅助：把 tick 换算成画布 X。</summary>
+    public double TickToXForTest(long tick) => _layout.TickToX(tick);
+
+    /// <summary>测试辅助：把音符号换算成画布 Y。</summary>
+    public double NoteToYForTest(int noteNum) => _layout.NoteToY(noteNum);
+
+    /// <summary>在指定位置创建音符（歌词沿用上一个音符，没有就用 "a"）。</summary>
+    private PianoNote CreateNoteAt(Point p, long lengthTicks, bool select = true)
+    {
         PushUndo();
         var start = Math.Max(0, _layout.Snap(_layout.XToTick(p.X)));
         var created = new PianoNote
         {
             Id = _nextId++,
             StartTick = start,
-            LengthTicks = _layout.SnapTicks,
+            LengthTicks = Math.Max(_layout.SnapTicks, lengthTicks),
             NoteNum = Math.Clamp(_layout.YToNote(p.Y), 0, 127),
+            Lyric = LastLyric(),
         };
         if (Notes is List<PianoNote> list)
         {
             list.Add(created);
         }
-        _created = created;
-        _selection.Clear();
-        _selection.Add(created);
-        Selected = created;
-        _dragNote = created;
-        _mode = DragMode.Create;
-        _origStart = start;
-        _dragOrigin = p;
-        e.Pointer.Capture(this);
-        InvalidateVisual();
-        e.Handled = true;
+        if (select)
+        {
+            _selection.Clear();
+            _selection.Add(created);
+            Selected = created;
+        }
+        return created;
+    }
+
+    /// <summary>取时间上最后一个非休止音符的歌词，新建音符默认沿用它（同 PaintVoice）。</summary>
+    private string LastLyric()
+    {
+        var last = Notes
+            .Where(n => !string.IsNullOrWhiteSpace(n.Lyric) && n.Lyric is not ("R" or "r"))
+            .OrderBy(n => n.StartTick)
+            .LastOrDefault();
+        return last?.Lyric ?? "a";
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -604,9 +749,7 @@ public sealed class PianoRoll : Control
             }
             case DragMode.Create when _created is not null:
             {
-                var end = _layout.Snap(_layout.XToTick(p.X));
-                _created.LengthTicks = Math.Max(_layout.SnapTicks, end - _created.StartTick);
-                InvalidateVisual();
+                UpdateDrawNote(p);
                 break;
             }
             case DragMode.None:
@@ -628,13 +771,9 @@ public sealed class PianoRoll : Control
     {
         base.OnPointerReleased(e);
         _pointers.Remove(e.Pointer.Id);
-        if (_mode == DragMode.Create && _created is not null)
+        if (_mode == DragMode.Create)
         {
-            // 点一下就松开：保留一个 1/4 拍的音符，方便继续编辑
-            if (_created.LengthTicks < _layout.SnapTicks)
-            {
-                _created.LengthTicks = _layout.SnapTicks;
-            }
+            FinishDrawNote();
         }
         _mode = DragMode.None;
         _dragNote = null;

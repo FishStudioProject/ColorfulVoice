@@ -23,6 +23,37 @@ if (args.Contains("--bank-test"))
     return BankTest(args);
 }
 
+if (args.Contains("--note-draw-test"))
+{
+    var notes = new List<ColorfulVoice.Controls.PianoNote>();
+    var roll = new ColorfulVoice.Controls.PianoRoll { Notes = notes, SnapTicks = 120 };
+    roll.Measure(new Avalonia.Size(1000, 600));
+    roll.Arrange(new Avalonia.Rect(0, 0, 1000, 600));
+
+    var x1 = roll.TickToXForTest(960);
+    var y1 = roll.NoteToYForTest(60);
+    var x2 = roll.TickToXForTest(1440);
+    var note = roll.SimulateDrawNote(x1, y1, x2, y1);
+
+    var ok = notes.Count == 1
+             && note.LengthTicks >= 120
+             && note.NoteNum == 60
+             && note.Lyric == "a";
+    Console.WriteLine($"向右画：数量={notes.Count} 起点={note.StartTick} 长度={note.LengthTicks} 音高={note.NoteNum} 歌词={note.Lyric}");
+
+    // 向左画：起点应取较小值，长度不变
+    var leftStart = roll.TickToXForTest(2400);
+    var leftEnd = roll.TickToXForTest(1920);
+    var left = roll.SimulateDrawNote(leftStart, y1, leftEnd, roll.NoteToYForTest(64));
+    ok &= notes.Count == 2 && left.StartTick <= 1920 && left.LengthTicks >= 120 && left.NoteNum == 64;
+    Console.WriteLine($"向左画：数量={notes.Count} 起点={left.StartTick} 长度={left.LengthTicks} 音高={left.NoteNum}");
+
+    // 第三个音符沿用上一个歌词
+    ok &= left.Lyric == notes[0].Lyric;
+    Console.WriteLine(ok ? "音符绘制自检通过" : "音符绘制自检失败");
+    return ok ? 0 : 1;
+}
+
 if (args.Contains("--ust-zip-test"))
 {
     var src = Path.Combine(FindEngineTestData(), "demo.ust");

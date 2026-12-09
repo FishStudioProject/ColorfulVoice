@@ -39,6 +39,8 @@ public partial class MainView : UserControl
         BuildDemoNotes();
         Roll.Notes = _notes;
         Roll.NoteDoubleClicked += OnNoteDoubleClicked;
+        Roll.NoteCreated += note =>
+            StatusText.Text = $"新建音符 {note.Lyric} · {note.LengthTicks} tick · 音高 {note.NoteNum}";
         UpdateHeaderInfo();
         AttachedToVisualTree += (_, _) => Roll.FitToNotes();
 
@@ -583,7 +585,7 @@ public partial class MainView : UserControl
                 ? $"已加载 {doc.Notes.Count} 个音符 · 未找到 oto.ini，去「更多 → 音源管理」安装音源"
                 : usedLibraryBank
                     ? $"已加载 {doc.Notes.Count} 个音符 · 使用音源库：{System.IO.Path.GetFileName(_voiceDir)}"
-                    : $"已加载 {doc.Notes.Count} 个音符 · 双击空白添加音符";
+                    : $"已加载 {doc.Notes.Count} 个音符 · 空白处拖动即可画音符";
             RecentProjects.Add(path);
             ShowEditor();
         }
