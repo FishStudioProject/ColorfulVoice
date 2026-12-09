@@ -22,6 +22,9 @@ public partial class AboutView : UserControl
     private const double PosterMinHeight = 360;
     private const double PosterMaxHeight = 720;
 
+    /// <summary>插画的宽高比（洪崖洞竖构图，约 0.72）。</summary>
+    private const double ArtAspect = 325.3 / 452.2;
+
     public AboutView()
     {
         InitializeComponent();
@@ -106,19 +109,23 @@ public partial class AboutView : UserControl
         if (narrow)
         {
             var cardWidth = Math.Max(200, w - 40); // 减去左右外边距
-            Sketch.Width = cardWidth;
-            Sketch.Height = Math.Max(160, target * 0.5);
-            Sketch.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            // 窄屏：插画靠右、只占下半卡，左侧留给标题；竖构图比例不变，不裁切
+            var artWidth = cardWidth * 0.8;
+            Sketch.Width = artWidth;
+            Sketch.Height = artWidth / ArtAspect;
+            Sketch.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
             Sketch.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
-            Sketch.Margin = new Thickness(0, 0, 0, -30);
+            Sketch.Margin = new Thickness(0, 0, 0, -10);
         }
         else
         {
-            Sketch.Width = 760;
-            Sketch.Height = 420;
+            // 插画是竖构图（约 0.72 : 1），按卡片高度定尺寸，右侧贴边、底部出血
+            var artHeight = target * 0.96;
+            Sketch.Width = artHeight * ArtAspect;
+            Sketch.Height = artHeight;
             Sketch.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
             Sketch.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
-            Sketch.Margin = new Thickness(0, 0, -50, -40);
+            Sketch.Margin = new Thickness(0, 0, 26, -26);
         }
     }
 }

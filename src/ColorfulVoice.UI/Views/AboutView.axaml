@@ -23,14 +23,15 @@
     <StackPanel x:Name="Root" Margin="20,0,20,26" Spacing="14"
                 MaxWidth="1000" HorizontalAlignment="Stretch">
 
-      <!-- 海报卡：几乎占满一屏的圆角黑底，内部是标题 + 洪崖洞线稿 -->
+      <!-- 海报卡：几乎占满一屏的圆角黑底，内部是标题 + 洪崖洞插画 -->
       <Border x:Name="PosterCard" Background="#0A0A0C" CornerRadius="26"
               ClipToBounds="True" Height="560">
         <Panel>
-          <!-- 洪崖洞线稿：靠右铺到卡片外，右缘与底部由渐变吃掉 -->
+          <!-- 洪崖洞插画：用户提供的矢量图，按深色卡反相后等比铺在右下角 -->
           <controls:HongyaSketch x:Name="Sketch" HorizontalAlignment="Right"
-                                 VerticalAlignment="Bottom" Width="760" Height="420"
-                                 Margin="0,0,-50,-40" Opacity="0.95" />
+                                 VerticalAlignment="Bottom" Width="470" Height="640"
+                                 Margin="0,0,26,-26" ArtOpacity="0.95"
+                                 FadeLeft="0.40" />
 
           <!-- 窄屏时线稿会垫在文字下面：只在文字区域加暗化，不压暗整张卡 -->
           <Border x:Name="Skrim" Background="#0A0A0C" Opacity="0" IsHitTestVisible="False"
