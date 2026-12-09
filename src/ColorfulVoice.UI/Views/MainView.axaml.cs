@@ -554,6 +554,12 @@ public partial class MainView : UserControl
                 System.IO.Path.Combine(dir, "voicebank", "oto.ini"),
             };
             _otoPath = candidates.FirstOrDefault(System.IO.File.Exists);
+            if (_otoPath is null)
+            {
+                // 工程目录没有音源时，回退到音源库里上次选的音源
+                var current = Services.VoicebankStore.Current;
+                _otoPath = current is not null && System.IO.File.Exists(current.OtoPath) ? current.OtoPath : null;
+            }
             _voiceDir = _otoPath is null ? null : System.IO.Path.GetDirectoryName(_otoPath);
             _rendered?.Dispose();
             _rendered = null;

@@ -1,61 +1,47 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="ColorfulVoice.Views.BankWindow"
-        x:CompileBindings="False"
-        FontFamily="{StaticResource DefaultFontFamily}">
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ColorfulVoice.Views.BankWindow"
+             x:CompileBindings="False"
+             FontFamily="{StaticResource DefaultFontFamily}">
 
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20">
-    <Grid ColumnDefinitions="*,Auto">
+    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
       <StackPanel Spacing="4">
-        <TextBlock x:Name="PathText" Text="未选择音源" FontSize="16" FontWeight="SemiBold" Foreground="#15151C" />
-        <TextBlock x:Name="SummaryText" Text="选择 oto.ini 后可查看条目与缺失别名" FontSize="12" Foreground="#6E6E7A" />
-        <TextBlock x:Name="PhonemeText" Text="" FontSize="12" Foreground="#1F9E8F" TextWrapping="Wrap" />
+        <TextBlock Text="音源库" FontSize="20" FontWeight="SemiBold" Foreground="#15151C" />
+        <TextBlock x:Name="SummaryText" Text="把音源文件夹压缩成 zip 后安装（同 OpenUtau Mobile）"
+                   FontSize="12" Foreground="#6E6E7A" TextWrapping="Wrap" />
       </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <arc:Button Variant="Secondary" Content="音源库…" Click="OnScanLibraryClick" Padding="12,6" />
-        <arc:Button Variant="Secondary" Content="导入音源文件夹…" Click="OnImportFolderClick" Padding="12,6" />
-        <arc:Button Variant="Secondary" Content="导入 zip…" Click="OnImportZipClick" Padding="12,6" />
-        <arc:Button Variant="Secondary" Content="选择 oto.ini…" Click="OnPickClick" Padding="12,6" />
-      </StackPanel>
+      <arc:Button Grid.Column="1" Variant="Primary" Content="安装音源（ZIP）"
+                  Click="OnInstallZipClick" VerticalAlignment="Center" />
     </Grid>
 
-    <ListBox x:Name="LibraryList" Grid.Row="1" IsVisible="False" MaxHeight="160"
-             SelectionChanged="OnLibrarySelectionChanged" />
-
-    <Grid Grid.Row="2" ColumnDefinitions="*,16,*" Margin="0,14,0,0">
-      <Border BorderBrush="#E4E6EF" BorderThickness="1" CornerRadius="8" Padding="10">
-        <Grid RowDefinitions="Auto,*">
-          <TextBlock Text="条目" FontSize="12" Foreground="#6E6E7A" Margin="2,0,0,6" />
-          <ListBox x:Name="EntriesList" Grid.Row="1">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Spacing="2" Margin="0,2">
-                  <TextBlock Text="{Binding Alias}" FontSize="13" FontWeight="SemiBold" Foreground="#15151C" />
-                  <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="#8A8A96" />
+    <Border Grid.Row="2" BorderBrush="#E4E6EF" BorderThickness="1" CornerRadius="10">
+      <Grid>
+        <TextBlock x:Name="EmptyHint" IsVisible="False" Margin="16"
+                   Text="还没有安装音源。把音源文件夹压缩成 zip，再点右上角「安装音源（ZIP）」。"
+                   FontSize="13" Foreground="#8A8A96" TextWrapping="Wrap" />
+        <ListBox x:Name="BankList" Background="Transparent" SelectionChanged="OnBankSelectionChanged">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="#15151C" />
+                  <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="#8A8A96" />
                 </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
-      </Border>
+                <arc:Button Grid.Column="1" Variant="Ghost" Size="Small" Content="删除"
+                            Tag="{Binding Id}" Click="OnDeleteBankClick" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
 
-      <Border Grid.Column="2" BorderBrush="#E4E6EF" BorderThickness="1" CornerRadius="8" Padding="10">
-        <Grid RowDefinitions="Auto,*">
-          <TextBlock x:Name="MissingTitle" Text="当前工程缺失别名" FontSize="12" Foreground="#B4553C" Margin="2,0,0,6" />
-          <ListBox x:Name="MissingList" Grid.Row="1">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding}" FontSize="13" Foreground="#B4553C" Margin="0,2" />
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
-      </Border>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+      <TextBlock x:Name="DetailText" Text="" FontSize="12" Foreground="#6E6E7A"
+                 TextWrapping="Wrap" VerticalAlignment="Center" />
+      <arc:Button Grid.Column="1" Variant="Primary" Content="使用这个音源" Click="OnUseClick" Margin="12,0,0,0" />
     </Grid>
-
-    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">
-      <arc:Button Variant="Secondary" Content="完成" Click="OnCloseClick" Padding="16,6" />
-    </StackPanel>
   </Grid>
 </UserControl>

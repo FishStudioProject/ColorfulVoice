@@ -23,6 +23,41 @@ if (args.Contains("--bank-test"))
     return BankTest(args);
 }
 
+if (args.Contains("--bank-seed"))
+{
+    var dir = Path.Combine(Path.GetTempPath(), "cv-seed-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(dir);
+    File.WriteAllText(Path.Combine(dir, "oto.ini"),
+        "a.wav=a,0,0,0,0,10\ni.wav=i,0,0,0,0,10\nu.wav=u,0,0,0,0,10\n");
+    File.WriteAllBytes(Path.Combine(dir, "a.wav"), new byte[2048]);
+    File.WriteAllBytes(Path.Combine(dir, "i.wav"), new byte[2048]);
+    File.WriteAllText(Path.Combine(dir, "character.txt"), "name=月音\n");
+    var seeded = ColorfulVoice.Services.VoicebankStore.InstallDirectory(dir, "月音");
+    Console.WriteLine($"seeded {seeded.Id} {seeded.Name}");
+    Directory.Delete(dir, true);
+    return 0;
+}
+
+if (args.Contains("--bank-store-test"))
+{
+    var dir = Path.Combine(Path.GetTempPath(), "cv-bank-test-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(dir);
+    File.WriteAllText(Path.Combine(dir, "oto.ini"), "a.wav=a,0,0,0,0,10\nka.wav=ka,10,20,30,40,50\n");
+    File.WriteAllBytes(Path.Combine(dir, "a.wav"), new byte[64]);
+    File.WriteAllText(Path.Combine(dir, "character.txt"), "name=测试音源\n");
+
+    var bank = ColorfulVoice.Services.VoicebankStore.InstallDirectory(dir, "测试音源");
+    var (missing, example) = ColorfulVoice.Services.VoicebankStore.CheckSamples(bank);
+    Console.WriteLine($"安装: {bank.Name} 别名={bank.AliasCount} 缺失={missing}/{bank.AliasCount} 示例={example} 目录={bank.Directory}");
+    ColorfulVoice.Services.VoicebankStore.SetCurrent(bank.Id);
+    var tempRoot = Path.Combine(Path.GetTempPath(), "cv-bank-test-" + Guid.NewGuid().ToString("N")[..8]);
+    ColorfulVoice.Services.VoicebankStore.Remove(bank.Id);
+    var gone = ColorfulVoice.Services.VoicebankStore.Get(bank.Id) is null && !Directory.Exists(bank.Directory);
+    Directory.Delete(dir, true);
+    Console.WriteLine(gone ? "音源库自检通过" : "音源库自检失败");
+    return gone && bank.AliasCount == 2 && missing == 1 ? 0 : 1;
+}
+
 if (args.Contains("--bank-window"))
 {
     return BankShot(args);

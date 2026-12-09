@@ -1,162 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Avalonia.Controls;
-using NanoFish.Interop;
+using ColorfulVoice.Services;
 
 namespace ColorfulVoice.Views;
 
+/// <summary>音源库：ZIP 安装 + 列表选择（对齐 OpenUtau Mobile 的流程）。</summary>
 public partial class BankWindow : UserControl
 {
-    /// <summary>浮层关闭时触发（true = 确认）。</summary>
+    public sealed record BankRow(string Id, string Title, string Meta);
+
     public event Action<bool>? Closed;
 
-    private readonly List<string> _projectLyrics;
-    private List<OtoEntryData> _entries = new();
-
-    /// <summary>用户选择的 oto.ini（取消/未选时为 null）。</summary>
     public string? OtoPath { get; private set; }
-
     public string? VoiceDir { get; private set; }
+
+    private readonly string? _initialOto;
 
     public BankWindow()
     {
-        _projectLyrics = new List<string>();
         InitializeComponent();
+        Refresh();
     }
 
-    public BankWindow(string? currentOtoPath, IEnumerable<string> lyrics) : this()
+    public BankWindow(string? currentOtoPath, IEnumerable<string>? _ = null) : this()
     {
-        _projectLyrics = lyrics.Where(l => !string.IsNullOrWhiteSpace(l) && l != "R").Distinct().ToList();
-        RefreshLibrary();
-        if (!string.IsNullOrEmpty(currentOtoPath) && System.IO.File.Exists(currentOtoPath))
+        _initialOto = currentOtoPath;
+        var match = VoicebankStore.Load().FirstOrDefault(b =>
+            string.Equals(b.OtoPath, currentOtoPath, StringComparison.OrdinalIgnoreCase));
+        if (match is not null)
         {
-            SetBank(currentOtoPath);
+            BankList.SelectedItem = BankList.ItemsSource?.Cast<BankRow>()
+                .FirstOrDefault(r => r.Id == match.Id);
         }
     }
 
-    public void SetBank(string otoPath)
+    private void Refresh(string? selectId = null)
     {
-        try
-        {
-            _entries = OtoLoader.Load(otoPath).ToList();
-            OtoPath = otoPath;
-            VoiceDir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(otoPath));
+        var banks = VoicebankStore.Load();
+        var rows = banks.Select(b => new BankRow(
+            b.Id,
+            string.IsNullOrWhiteSpace(b.CharacterName) || b.CharacterName == b.Name
+                ? b.Name
+                : $"{b.Name}（{b.CharacterName}）",
+            $"{b.AliasCount} 个别名 · {VoicebankStore.FormatSize(b.SizeBytes)} · {b.InstalledAt}")).ToList();
 
-            PathText.Text = otoPath;
-            var aliases = _entries.Select(e => e.Alias).ToHashSet();
-            var missing = _projectLyrics.Where(l => !aliases.Contains(l)).ToList();
+        BankList.ItemsSource = rows;
+        EmptyHint.IsVisible = rows.Count == 0;
 
-            var (sampleMissing, sampleTotal, sampleExample) = CheckSamples();
-            SummaryText.Text = $"{_entries.Count} 条 · 工程缺失别名 {missing.Count} 个 · 采样缺失 {sampleMissing}/{sampleTotal}"
-                + (sampleExample is null ? "" : $"（如 {sampleExample}）");
-            MissingTitle.Text = missing.Count == 0 ? "当前工程没有缺失别名 ✓" : $"当前工程缺失 {missing.Count} 个别名";
-            EntriesList.ItemsSource = _entries;
-            MissingList.ItemsSource = missing;
-        }
-        catch (Exception ex)
+        var target = selectId is null ? rows.FirstOrDefault() : rows.FirstOrDefault(r => r.Id == selectId);
+        if (target is not null)
         {
-            PathText.Text = otoPath;
-            SummaryText.Text = $"读取失败：{ex.Message}";
+            BankList.SelectedItem = target;
         }
+        else
+        {
+            DetailText.Text = "";
+        }
+        SummaryText.Text = rows.Count == 0
+            ? "把音源文件夹压缩成 zip 后安装（同 OpenUtau Mobile）"
+            : $"已安装 {rows.Count} 个音源";
     }
 
-    /// <summary>扫描一个音源库根目录：根目录与一层子目录里含 oto.ini 的都算音源。</summary>
-    private async void OnScanLibraryClick(object? sender, RoutedEventArgs e)
+    private void OnBankSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        var folders = await (TopLevel.GetTopLevel(this)?.StorageProvider ?? throw new InvalidOperationException("no storage"))!.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "选择音源库根目录",
-            AllowMultiple = false,
-        });
-        if (folders.Count == 0)
+        if (BankList.SelectedItem is not BankRow row)
         {
             return;
         }
-        var root = folders[0].TryGetLocalPath();
-        if (string.IsNullOrEmpty(root))
+        var bank = VoicebankStore.Get(row.Id);
+        if (bank is null)
         {
-            SummaryText.Text = "Android 请改用「导入音源文件夹…」";
             return;
         }
-        var banks = new List<LibraryEntry>();
-        void Add(string dir)
-        {
-            var oto = System.IO.Path.Combine(dir, "oto.ini");
-            if (System.IO.File.Exists(oto))
-            {
-                banks.Add(new LibraryEntry(System.IO.Path.GetFileName(dir), oto));
-            }
-        }
-        Add(root);
-        try
-        {
-            foreach (var dir in System.IO.Directory.EnumerateDirectories(root))
-            {
-                Add(dir);
-            }
-        }
-        catch (Exception ex)
-        {
-            SummaryText.Text = $"扫描失败：{ex.Message}";
-            return;
-        }
+        OtoPath = bank.OtoPath;
+        VoiceDir = bank.Directory;
 
-        LibraryList.ItemsSource = banks;
-        LibraryList.IsVisible = banks.Count > 0;
-        SummaryText.Text = banks.Count > 0 ? $"音源库：找到 {banks.Count} 个音源，点击切换" : "该目录下没有找到音源";
+        var (missing, example) = VoicebankStore.CheckSamples(bank);
+        DetailText.Text = missing == 0
+            ? $"{bank.Name}：采样完整"
+            : $"{bank.Name}：采样缺失 {missing}/{bank.AliasCount}" + (example is null ? "" : $"（如 {example}）");
     }
 
-    private void OnLibrarySelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (LibraryList.SelectedItem is LibraryEntry entry)
-        {
-            SetBank(entry.OtoPath);
-            SummaryText.Text = $"{SummaryText.Text}｜已切换到 {entry.Name}";
-        }
-    }
-
-    public sealed record LibraryEntry(string Name, string OtoPath);
-
-    private void RefreshLibrary()
-    {
-        var saved = Services.BankLibrary.Load();
-        LibraryList.ItemsSource = saved.Select(e => new LibraryEntry(
-            string.IsNullOrEmpty(e.Kind) ? e.Name : $"{e.Name}（{e.Kind} · {e.AliasCount} 别名）",
-            e.OtoPath)).ToList();
-        LibraryList.IsVisible = saved.Count > 0;
-    }
-
-    /// <summary>检查 oto 里引用的 wav 是否真的在音源目录里（大小写不敏感）。</summary>
-    private (int Missing, int Total, string? Example) CheckSamples()
-    {
-        var dir = VoiceDir;
-        if (string.IsNullOrEmpty(dir) || !System.IO.Directory.Exists(dir))
-        {
-            return (_entries.Count, _entries.Count, "目录不存在");
-        }
-
-        var files = System.IO.Directory
-            .EnumerateFiles(dir, "*", System.IO.SearchOption.AllDirectories)
-            .Select(f => System.IO.Path.GetRelativePath(dir, f))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var missing = 0;
-        string? example = null;
-        foreach (var entry in _entries)
-        {
-            var name = entry.Wav.Replace('\\', '/').TrimStart('/');
-            if (!files.Contains(name))
-            {
-                missing++;
-                example ??= name;
-            }
-        }
-        return (missing, _entries.Count, example);
-    }
-
-    /// <summary>导入 zip 音源：Android 上目录枚举不可靠时的兜底路径。</summary>
-    private async void OnImportZipClick(object? sender, RoutedEventArgs e)
+    private async void OnInstallZipClick(object? sender, RoutedEventArgs e)
     {
         var files = await (TopLevel.GetTopLevel(this)?.StorageProvider
             ?? throw new InvalidOperationException("no storage")).OpenFilePickerAsync(new FilePickerOpenOptions
@@ -172,93 +102,34 @@ public partial class BankWindow : UserControl
 
         try
         {
-            var zipPath = await Services.FileStaging.StageReadAsync(files[0]);
-            var target = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "colorfulvoice-banks",
-                System.IO.Path.GetFileNameWithoutExtension(files[0].Name));
-            System.IO.Directory.CreateDirectory(target);
-            System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, target, overwriteFiles: true);
-
-            var oto = System.IO.Directory
-                .EnumerateFiles(target, "oto.ini", System.IO.SearchOption.AllDirectories)
-                .FirstOrDefault();
-            if (oto is null)
-            {
-                SummaryText.Text = "压缩包里没有 oto.ini";
-                return;
-            }
-
-            SetBank(oto);
-            Services.BankLibrary.Add(new Services.BankEntry
-            {
-                Name = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(oto) ?? oto),
-                OtoPath = oto,
-                AliasCount = _entries.Count,
-                Kind = "zip 导入",
-            });
-            RefreshLibrary();
+            SummaryText.Text = "正在安装…";
+            var bank = await VoicebankStore.InstallZipAsync(files[0], s => SummaryText.Text = s);
+            Refresh(bank.Id);
+            VoicebankStore.SetCurrent(bank.Id);
+            SummaryText.Text = $"已安装 {bank.Name} · {bank.AliasCount} 个别名";
         }
         catch (Exception ex)
         {
-            SummaryText.Text = $"解压失败：{ex.Message}";
+            SummaryText.Text = $"安装失败：{ex.Message}";
         }
     }
 
-    private async void OnImportFolderClick(object? sender, RoutedEventArgs e)
+    private void OnDeleteBankClick(object? sender, RoutedEventArgs e)
     {
-        var folders = await (TopLevel.GetTopLevel(this)?.StorageProvider
-            ?? throw new InvalidOperationException("no storage")).OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "选择 UTAU 音源文件夹（含 oto.ini 与 wav）",
-            AllowMultiple = false,
-        });
-        if (folders.Count == 0)
+        if (sender is not Control { Tag: string id })
         {
             return;
         }
-
-        var (oto, copied, error) = await Services.VoicebankImporter.ImportAsync(folders[0]);
-        if (oto is null)
-        {
-            SummaryText.Text = error ?? "导入失败";
-            return;
-        }
-        SetBank(oto);
-        Services.BankLibrary.Add(new Services.BankEntry
-        {
-            Name = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(oto) ?? oto),
-            OtoPath = oto,
-            AliasCount = _entries.Count,
-            Kind = _entries.Count > 0 ? "已导入" : "空",
-        });
-        RefreshLibrary();
-        if (copied > 0)
-        {
-            SummaryText.Text = (SummaryText.Text ?? "") + $"｜已复制 {copied} 个文件到缓存";
-        }
+        VoicebankStore.Remove(id);
+        Refresh();
     }
 
-    private string? _voicebank;
-
-    private async void OnPickClick(object? sender, RoutedEventArgs e)
+    private void OnUseClick(object? sender, RoutedEventArgs e)
     {
-        if (OperatingSystem.IsAndroid())
+        if (BankList.SelectedItem is BankRow row)
         {
-            // 只选 oto.ini 拿不到同目录的 wav，Android 上必须整目录导入
-            SummaryText.Text = "Android 上请用「导入音源文件夹…」，只选 oto.ini 找不到采样文件";
-            return;
+            VoicebankStore.SetCurrent(row.Id);
         }
-
-        var files = await (TopLevel.GetTopLevel(this)?.StorageProvider ?? throw new InvalidOperationException("no storage"))!.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "选择 oto.ini",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("oto.ini") { Patterns = new[] { "oto.ini", "*.ini" } } },
-        });
-        if (files.Count > 0)
-        {
-            SetBank(await Services.FileStaging.StageReadAsync(files[0]));
-        }
+        Closed?.Invoke(true);
     }
-
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Closed?.Invoke(true);
 }
