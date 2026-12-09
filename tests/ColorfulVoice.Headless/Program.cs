@@ -129,6 +129,11 @@ if (args.Contains("--audio-test"))
     return AudioTest();
 }
 
+if (args.Contains("--render-notes-test"))
+{
+    return RenderNotesTest();
+}
+
 var path = args.Length > 0 ? args[0] : "phase0-window.png";
 
 AppBuilder.Configure<App>()
@@ -291,7 +296,7 @@ static int AudioTest()
 
 static int SaveTest()
 {
-    var src = "/root/workspace/ColorfulVoice/NanoFish/tests/data/handshake.ust";
+    var src = Path.Combine(FindEngineTestData(), "handshake.ust");
     var dst = "/tmp/ui-roundtrip.ust";
     var doc = NanoFish.Interop.UstLoader.Load(src);
     Console.WriteLine($"加载: {doc.Notes.Count} 个音符, tempo {doc.Tempo}");
@@ -362,6 +367,78 @@ static int PitchTest()
     ok &= rebuilt.Contains("Envelope=");
 
     Console.WriteLine(ok ? "音高曲线往返 OK" : $"音高曲线往返失败:\n{rebuilt}");
+    return ok ? 0 : 1;
+}
+
+/// <summary>
+/// 按内存音符渲染的自检：证明编辑后的音符/音高曲线能直接进引擎，
+/// 不再依赖磁盘上的 UST 文件（旧实现试听读磁盘，改完听不到变化）。
+/// </summary>
+static int RenderNotesTest()
+{
+    var root = FindEngineTestData();
+    var oto = Path.Combine(root, "voicebank", "oto.ini");
+    var dir = Path.Combine(root, "voicebank");
+    var ok = true;
+
+    var notes = new List<NanoFish.Interop.UstNoteData>
+    {
+        new() { StartTick = 0, LengthTicks = 480, NoteNum = 60, Lyric = "a" },
+        new() { StartTick = 480, LengthTicks = 480, NoteNum = 62, Lyric = "i" },
+    };
+    using (var buffer = NanoFish.Interop.NanoFish.RenderNotes(notes, 120f, oto, dir))
+    {
+        Console.WriteLine($"内存渲染: {buffer.Length} 帧 · RMS {buffer.Rms():F4} · {NanoFish.Interop.NanoFish.LastRenderWarnings}");
+        var hasSound = buffer.Rms() > 0.001f;
+        ok &= hasSound;
+        Console.WriteLine($"  {(hasSound ? "ok  " : "FAIL")} 内存音符能渲染出声音");
+    }
+
+    // 同样的音符加一条音高曲线：输出应与无曲线时不同（曲线真的进到音频里）
+    var withCurve = notes
+        .Select(n => new NanoFish.Interop.UstNoteData
+        {
+            StartTick = n.StartTick,
+            LengthTicks = n.LengthTicks,
+            NoteNum = n.NoteNum,
+            Lyric = n.Lyric,
+            Extras = n.Lyric == "a" ? "PBS=0;0\nPBW=200,280\nPBY=4,4\nPBM=,," : string.Empty,
+        })
+        .ToList();
+
+    float[] flat, bent;
+    using (var a = NanoFish.Interop.NanoFish.RenderNotes(notes, 120f, oto, dir))
+    using (var b = NanoFish.Interop.NanoFish.RenderNotes(withCurve, 120f, oto, dir))
+    {
+        flat = a.Samples.ToArray();
+        bent = b.Samples.ToArray();
+    }
+    var diff = 0.0;
+    var n2 = Math.Min(flat.Length, bent.Length);
+    for (var i = 0; i < n2; i++)
+    {
+        diff += Math.Abs(flat[i] - bent[i]);
+    }
+    var changed = n2 > 0 && diff > 1.0;
+    ok &= changed;
+    Console.WriteLine($"  {(changed ? "ok  " : "FAIL")} 音高曲线改变了音频（diff={diff:F1}）");
+
+    // 音源目录不存在时不应该抛异常，而是静音 + 明确警告（手机端靠这行文字判断）
+    var degraded = false;
+    try
+    {
+        using var bad = NanoFish.Interop.NanoFish.RenderNotes(notes, 120f, oto, "/nonexistent-dir");
+        var warnings = NanoFish.Interop.NanoFish.LastRenderWarnings;
+        degraded = bad.Rms() < 0.001f && warnings.Contains("跳过");
+        Console.WriteLine($"  {(degraded ? "ok  " : "WARN")} 无效音源目录 → 静音且报告跳过（{warnings}）");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"  WARN 无效音源目录抛异常：{ex.Message}");
+    }
+    ok &= degraded;
+
+    Console.WriteLine(ok ? "内存渲染自检通过" : "内存渲染自检失败");
     return ok ? 0 : 1;
 }
 

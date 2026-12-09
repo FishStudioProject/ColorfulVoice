@@ -95,6 +95,18 @@ internal static class NativeMethods
         uint sampleRate,
         out NfAudioBufferNative output);
 
+    [DllImport(Lib, EntryPoint = "nanofish_render_notes", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern unsafe int nanofish_render_notes(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string otoPath,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string voiceDir,
+        uint sampleRate,
+        float tempo,
+        NfNoteNative* notes,
+        nuint count,
+        byte* extras,
+        nuint extrasLen,
+        out NfAudioBufferNative output);
+
     [DllImport(Lib, EntryPoint = "nanofish_player_create", CallingConvention = CallingConvention.Cdecl)]
     internal static extern IntPtr nanofish_player_create(uint sampleRate, ushort channels);
 

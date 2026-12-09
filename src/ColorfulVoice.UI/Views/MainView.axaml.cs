@@ -41,6 +41,7 @@ public partial class MainView : UserControl
         Roll.NoteDoubleClicked += OnNoteDoubleClicked;
         Roll.NoteCreated += note =>
             StatusText.Text = $"新建音符 {note.Lyric} · {note.LengthTicks} tick · 音高 {note.NoteNum}";
+        Roll.NotesChanged += InvalidateRender;
         UpdateHeaderInfo();
         AttachedToVisualTree += (_, _) => Roll.FitToNotes();
 
@@ -296,20 +297,7 @@ public partial class MainView : UserControl
                 return;
             }
 
-            var notes = _notes
-                .OrderBy(n => n.StartTick)
-                .Select(n => new UstNoteData
-                {
-                    StartTick = (uint)n.StartTick,
-                    LengthTicks = (uint)n.LengthTicks,
-                    NoteNum = n.NoteNum,
-                    Lyric = n.Lyric,
-                    IsRest = n.Lyric == "R",
-                    Extras = WithVelocity(
-                        PitchCurve.ReplaceLines(_extras.GetValueOrDefault(n.Id, string.Empty), n.Curve),
-                        n.Velocity, n.VibratoDepth, n.VibratoPeriod),
-                })
-                .ToList();
+            var notes = BuildNoteData();
 
             var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "colorfulvoice-save.ust");
             UstWriter.Save(temp, (float)Roll.Tempo, notes);
@@ -325,6 +313,86 @@ public partial class MainView : UserControl
 
     private void OnPlayClick(object? sender, RoutedEventArgs e) => TogglePlayback();
 
+    /// <summary>按当前内存音符导出 WAV（与试听同一条渲染路径）。</summary>
+    private async void OnExportWavClick(object? sender, RoutedEventArgs e)
+    {
+        if (_otoPath is null || _voiceDir is null)
+        {
+            StatusText.Text = "没有音源，无法导出（先在「更多 → 音源管理」安装音源）";
+            return;
+        }
+        try
+        {
+            var name = _ustPath is null
+                ? "colorfulvoice"
+                : System.IO.Path.GetFileNameWithoutExtension(_ustPath);
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "导出 WAV",
+                SuggestedFileName = name + ".wav",
+                DefaultExtension = "wav",
+            });
+            if (file is null)
+            {
+                return;
+            }
+
+            var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "colorfulvoice-export.wav");
+            var (peak, seconds) = RenderToWav(temp, _otoPath, _voiceDir);
+            var info = NanoFish.Interop.NanoFish.LastRenderWarnings;
+            await Services.FileStaging.WriteBackAsync(file, temp);
+            StatusText.Text = peak < 0.001f
+                ? $"已导出 {file.Name}（静音，请检查音源）· {info}"
+                : $"已导出 {file.Name} · {seconds:F1}s · peak {peak:0.00} · {info}";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"导出失败：{ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// 渲染当前音符并写成 WAV（同步方法：Span 不能在 async 里跨 await 使用）。
+    /// 返回峰值与时长，供状态栏判断是否静音。
+    /// </summary>
+    private (float Peak, double Seconds) RenderToWav(string path, string oto, string voiceDir)
+    {
+        using var pcm = NanoFish.Interop.NanoFish.RenderNotes(
+            BuildNoteData(), (float)Roll.Tempo, oto, voiceDir);
+        var peak = 0f;
+        foreach (var sample in pcm.Samples)
+        {
+            var value = MathF.Abs(sample);
+            if (value > peak) peak = value;
+        }
+        WavWriter.Save(path, pcm.Samples, (int)pcm.SampleRate);
+        return (peak, pcm.Length / (double)pcm.SampleRate);
+    }
+
+    /// <summary>把当前内存里的音符转成引擎输入（保存与试听共用）。</summary>
+    private List<UstNoteData> BuildNoteData() =>
+        _notes
+            .OrderBy(n => n.StartTick)
+            .Select(n => new UstNoteData
+            {
+                StartTick = (uint)n.StartTick,
+                LengthTicks = (uint)n.LengthTicks,
+                NoteNum = n.NoteNum,
+                Lyric = n.Lyric,
+                IsRest = n.Lyric == "R",
+                Extras = WithVelocity(
+                    PitchCurve.ReplaceLines(_extras.GetValueOrDefault(n.Id, string.Empty), n.Curve),
+                    n.Velocity, n.VibratoDepth, n.VibratoPeriod),
+            })
+            .ToList();
+
+    /// <summary>音符被编辑后调用：丢掉旧的渲染结果，下次试听重新合成。</summary>
+    private void InvalidateRender()
+    {
+        _rendered?.Dispose();
+        _rendered = null;
+    }
+
     private void TogglePlayback()
     {
         if (_player is { IsPlaying: true })
@@ -332,7 +400,7 @@ public partial class MainView : UserControl
             StopPlayback();
             return;
         }
-        if (_ustPath is null || _otoPath is null || _voiceDir is null)
+        if (_otoPath is null || _voiceDir is null)
         {
             StatusText.Text = "当前工程没有音源路径（需要 UST 同级或 voicebank/ 下的 oto.ini）";
             return;
@@ -340,7 +408,9 @@ public partial class MainView : UserControl
 
         try
         {
-            _rendered ??= NanoFish.Interop.NanoFish.RenderUst(_ustPath, _otoPath, _voiceDir);
+            // 按内存音符渲染，编辑后的歌词/音高曲线立刻生效（旧实现读磁盘 UST，听到的是旧音频）
+            _rendered ??= NanoFish.Interop.NanoFish.RenderNotes(
+                BuildNoteData(), (float)Roll.Tempo, _otoPath, _voiceDir);
             var peak = 0f;
             foreach (var sample in _rendered.Samples)
             {

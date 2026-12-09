@@ -7,6 +7,29 @@ public static class UstWriter
 {
     public static void Save(string path, float tempo, IReadOnlyList<UstNoteData> notes)
     {
+        var (native, blob) = Encode(notes);
+
+        unsafe
+        {
+            fixed (NfNoteNative* notePtr = native)
+            fixed (byte* blobPtr = blob.Length > 0 ? blob : Array.Empty<byte>())
+            {
+                var status = (NfStatus)NativeMethods.nanofish_save_ust(
+                    path, tempo, notePtr, (nuint)native.Length, blobPtr, (nuint)blob.Length);
+                if (status != NfStatus.Ok)
+                {
+                    throw new NanoFishException(status, NanoFish.LastError);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 把音符编码成 C ABI 需要的定长结构 + extras blob。
+    /// 保存与「按内存音符渲染」共用同一套编码，保证两条路径看到的音符完全一致。
+    /// </summary>
+    internal static (NfNoteNative[] Native, byte[] Blob) Encode(IReadOnlyList<UstNoteData> notes)
+    {
         var blob = new List<byte>();
         var native = new NfNoteNative[notes.Count];
 
@@ -32,17 +55,8 @@ public static class UstWriter
                 native[i].ExtrasLen = (uint)extras.Length;
                 blob.AddRange(extras);
             }
-
-            fixed (NfNoteNative* notePtr = native)
-            fixed (byte* blobPtr = blob.Count > 0 ? blob.ToArray() : Array.Empty<byte>())
-            {
-                var status = (NfStatus)NativeMethods.nanofish_save_ust(
-                    path, tempo, notePtr, (nuint)native.Length, blobPtr, (nuint)blob.Count);
-                if (status != NfStatus.Ok)
-                {
-                    throw new NanoFishException(status, NanoFish.LastError);
-                }
-            }
         }
+
+        return (native, blob.ToArray());
     }
 }

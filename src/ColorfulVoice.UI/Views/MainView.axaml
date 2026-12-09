@@ -85,6 +85,7 @@
               <MenuItem Header="歌词（うた）…" Click="OnLyricsClick" />
               <MenuItem Header="呼吸音（br）" ToggleType="CheckBox" Click="OnBreathToggle" />
               <MenuItem Header="保存 UST" Click="OnSaveClick" />
+              <MenuItem Header="导出 WAV…" Click="OnExportWavClick" />
             </MenuFlyout>
           </Button.Flyout>
         </arc:Button>

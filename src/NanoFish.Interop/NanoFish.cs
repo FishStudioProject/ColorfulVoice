@@ -113,6 +113,32 @@ public static class NanoFish
         return new AudioBuffer(native);
     }
 
+    /// <summary>
+    /// 按宿主内存中的音符渲染（不经磁盘 UST）。
+    /// 编辑后的歌词、音高曲线、颤音等会立刻反映到试听与导出里。
+    /// </summary>
+    public static AudioBuffer RenderNotes(IReadOnlyList<UstNoteData> notes, float tempo,
+        string otoPath, string voiceDir, uint sampleRate = 48_000)
+    {
+        var (native, blob) = UstWriter.Encode(notes);
+
+        unsafe
+        {
+            fixed (NfNoteNative* notePtr = native)
+            fixed (byte* blobPtr = blob.Length > 0 ? blob : Array.Empty<byte>())
+            {
+                var status = (NfStatus)NativeMethods.nanofish_render_notes(
+                    otoPath, voiceDir, sampleRate, tempo,
+                    notePtr, (nuint)native.Length, blobPtr, (nuint)blob.Length, out var buffer);
+                if (status != NfStatus.Ok)
+                {
+                    throw new NanoFishException(status, LastError);
+                }
+                return new AudioBuffer(buffer);
+            }
+        }
+    }
+
     /// <summary>生成单声道正弦波，返回的缓冲区由调用方 Dispose。</summary>
     public static AudioBuffer GenerateSine(float frequencyHz, uint sampleRate = 48_000, uint durationMs = 100)
     {

@@ -472,6 +472,9 @@ public sealed class PianoRoll : Control
     /// <summary>用鼠标/手指新画出一个音符后触发。</summary>
     public event Action<PianoNote>? NoteCreated;
 
+    /// <summary>音符内容发生变化（画/拖/改时值/擦除/撤销），宿主据此丢弃旧的渲染结果。</summary>
+    public event Action? NotesChanged;
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -848,6 +851,8 @@ public sealed class PianoRoll : Control
         {
             FinishDrawNote();
         }
+        var edited = _mode is DragMode.Create or DragMode.Move or DragMode.Resize
+            or DragMode.PitchPoint or DragMode.Erase;
         _mode = DragMode.None;
         _dragNote = null;
         _created = null;
@@ -855,6 +860,10 @@ public sealed class PianoRoll : Control
         _curveNote = null;
         _curvePoint = null;
         InvalidateVisual();
+        if (edited)
+        {
+            NotesChanged?.Invoke();
+        }
         e.Handled = true;
     }
 
@@ -998,6 +1007,7 @@ public sealed class PianoRoll : Control
         _selection.Clear();
         Selected = null;
         InvalidateVisual();
+        NotesChanged?.Invoke();
     }
 
     private void Paste()
@@ -1019,6 +1029,7 @@ public sealed class PianoRoll : Control
         }
         _clipboard = _selection.Select(n => n.Clone()).ToList();
         Selected = _selection.LastOrDefault();
+        NotesChanged?.Invoke();
         InvalidateVisual();
     }
 
@@ -1080,6 +1091,7 @@ public sealed class PianoRoll : Control
         }
         Selected = _selection.LastOrDefault();
         InvalidateVisual();
+        NotesChanged?.Invoke();
     }
 
     private Point PinchMidpoint()
