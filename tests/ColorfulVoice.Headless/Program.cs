@@ -134,6 +134,11 @@ if (args.Contains("--render-notes-test"))
     return RenderNotesTest();
 }
 
+if (args.Contains("--icon-test"))
+{
+    return IconTest();
+}
+
 var path = args.Length > 0 ? args[0] : "phase0-window.png";
 
 AppBuilder.Configure<App>()
@@ -166,6 +171,14 @@ if (args.Contains("--more"))
 {
     window.ShowMorePage();
 }
+if (args.Contains("--settings"))
+{
+    window.ShowSettingsPage();
+}
+if (args.Contains("--about"))
+{
+    window.ShowAboutPage();
+}
 if (args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal))
 {
     window.OpenUst(args[1]);
@@ -196,6 +209,61 @@ Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
 frame.Save(path);
 Console.WriteLine($"已保存 {Path.GetFullPath(path)} ({frame.PixelSize.Width}x{frame.PixelSize.Height})");
 return 0;
+/// <summary>
+/// 图标资源自检：XAML 里每个 {DynamicResource Ph*} 都必须在 PhosphorIcons.axaml 里有定义。
+/// 漏定义不会报错，只会静默画不出图标——这类问题只能靠扫描源码提前发现。
+/// </summary>
+static int IconTest()
+{
+    var root = FindUiSourceDir();
+    if (root is null)
+    {
+        Console.Error.WriteLine("找不到 ColorfulVoice.UI 源码目录");
+        return 1;
+    }
+
+    var dict = Path.Combine(root, "PhosphorIcons.axaml");
+    var defined = System.Text.RegularExpressions.Regex
+        .Matches(File.ReadAllText(dict), "x:Key=\"(Ph[A-Za-z0-9]+)\"")
+        .Select(m => m.Groups[1].Value)
+        .ToHashSet(StringComparer.Ordinal);
+
+    var missing = new List<string>();
+    foreach (var file in Directory.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories))
+    {
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex
+                     .Matches(File.ReadAllText(file), "DynamicResource (Ph[A-Za-z0-9]+)"))
+        {
+            var key = m.Groups[1].Value;
+            if (!defined.Contains(key))
+            {
+                missing.Add($"{Path.GetFileName(file)}: {key}");
+            }
+        }
+    }
+
+    Console.WriteLine($"图标定义 {defined.Count} 个，未定义引用 {missing.Count} 个");
+    foreach (var m in missing)
+    {
+        Console.WriteLine($"  FAIL {m}");
+    }
+    Console.WriteLine(missing.Count == 0 ? "图标资源自检通过" : "图标资源自检失败");
+    return missing.Count == 0 ? 0 : 1;
+}
+
+static string? FindUiSourceDir()
+{
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+    {
+        var candidate = Path.Combine(dir.FullName, "src", "ColorfulVoice.UI");
+        if (Directory.Exists(candidate))
+        {
+            return candidate;
+        }
+    }
+    return null;
+}
+
 static int SelfTest()
 {
     var failures = 0;

@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using ColorfulVoice.Controls;
+using ColorfulVoice.Services;
 using NanoFish.Interop;
 
 namespace ColorfulVoice.Views;
@@ -35,6 +36,9 @@ public partial class MainView : UserControl
         Home.MoreRequested += ShowMore;
         More.BackRequested += ShowHome;
         More.VoicebankRequested += () => OnBankClick(this, new RoutedEventArgs());
+        More.SettingsRequested += OnSettingsRequested;
+        More.AboutRequested += OnAboutRequested;
+        ApplyStartupSettings();
 
         BuildDemoNotes();
         Roll.Notes = _notes;
@@ -107,6 +111,40 @@ public partial class MainView : UserControl
         SaveButton.IsVisible = !compact;
         TitleBlock.Margin = compact ? new Avalonia.Thickness(0, 0, 0, 0) : default;
     }
+    /// <summary>把持久化的设置应用到当前会话（吸附、循环、呼吸音）。</summary>
+    private void ApplyStartupSettings()
+    {
+        var s = AppSettings.Current;
+        ApplySnap(s.SnapTicks);
+        _loop = s.Loop;
+        MarkActive(LoopButton, s.Loop);
+        if (s.BreathEnabled)
+        {
+            NanoFish.Interop.NanoFish.SetBreathAlias("br");
+        }
+    }
+
+    private async void OnSettingsRequested()
+    {
+        var view = new Views.SettingsView();
+        view.SnapChanged += ApplySnap;
+        view.VolumeChanged += gain =>
+        {
+            if (_player is not null)
+            {
+                _player.Gain = gain;
+            }
+        };
+        view.LoopChanged += SetLoop;
+        view.BreathChanged += SetBreath;
+        await ShowOverlayAsync(view, "设置");
+    }
+
+    private async void OnAboutRequested()
+    {
+        await ShowOverlayAsync(new Views.AboutView(), "关于");
+    }
+
     private void OnBackClick(object? sender, RoutedEventArgs e) => ShowHome();
 
     private void OnNewProject()
@@ -137,6 +175,10 @@ public partial class MainView : UserControl
             case Views.ProjectsWindow p: p.Closed += CloseOverlay; break;
             case Views.NotePropertiesWindow n: n.Closed += CloseOverlay; break;
             case Views.LyricsWindow l: l.Closed += CloseOverlay; break;
+            // 设置 / 关于 只读或即时生效，用浮层左上角返回关闭
+            case Views.SettingsView:
+            case Views.AboutView:
+                break;
         }
 
         return await _overlayResult.Task;
@@ -168,6 +210,22 @@ public partial class MainView : UserControl
     }
 
     public void ShowMorePage() => ShowMore();
+
+    /// <summary>无头截图用：直接打开设置 / 关于浮层。</summary>
+    public async void ShowSettingsPage()
+    {
+        ShowMore();
+        OnSettingsRequested();
+        await Task.CompletedTask;
+    }
+
+    /// <summary>无头截图用：直接打开关于浮层。</summary>
+    public async void ShowAboutPage()
+    {
+        ShowMore();
+        OnAboutRequested();
+        await Task.CompletedTask;
+    }
 
     private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -227,7 +285,10 @@ public partial class MainView : UserControl
         Home.IsVisible = false;
         More.IsVisible = false;
         Editor.IsVisible = true;
-        Roll.FitToNotes();
+        if (AppSettings.Current.AutoFit)
+        {
+            Roll.FitToNotes();
+        }
         UpdateHeaderInfo();
     }
 
@@ -419,7 +480,7 @@ public partial class MainView : UserControl
             }
             var info = NanoFish.Interop.NanoFish.LastRenderWarnings;
 
-            _player = new AudioPlayback();
+            _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
             _player.Load(_rendered.Samples);
             _player.Start();
             _playTimer.Start();
@@ -456,6 +517,16 @@ public partial class MainView : UserControl
         PositionText.Text = FormatTime(_player.PositionSeconds);
         if (_player.Finished)
         {
+            if (_loop && _rendered is not null)
+            {
+                // 循环：重建播放器从头开始（PCM 已在内存里，不必重新渲染）
+                _player.Dispose();
+                _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
+                _player.Load(_rendered.Samples);
+                _player.Start();
+                Roll.Seek(0);
+                return;
+            }
             StopPlayback();
             StatusText.Text = "播放结束";
         }
@@ -582,19 +653,30 @@ public partial class MainView : UserControl
 
     private void OnEraserToolClick(object? sender, RoutedEventArgs e) => SetTool(PianoRoll.EditTool.Eraser);
 
-    private static readonly long[] SnapSteps = { 120, 60, 30, 15 };
-    private static readonly string[] SnapNames = { "1/4", "1/8", "1/16", "1/32" };
-    private int _snapIndex = 2;
+    private static readonly long[] SnapSteps = { 480, 240, 120, 60, 30, 15 };
+    private static readonly string[] SnapNames = { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32" };
+
+    private static string SnapNameOf(long ticks)
+    {
+        var i = Array.IndexOf(SnapSteps, ticks);
+        return i >= 0 ? SnapNames[i] : "1/16";
+    }
+
+    /// <summary>把吸附单位应用到卷帘、工具条按钮与设置存储（三处保持同步）。</summary>
+    private void ApplySnap(long ticks)
+    {
+        Roll.SnapTicks = ticks;
+        AppSettings.Current.SnapTicks = ticks;
+        AppSettings.Current.Save();
+        SnapButton.Content = SnapNameOf(ticks);
+    }
 
     private void OnSnapCycleClick(object? sender, RoutedEventArgs e)
     {
-        _snapIndex = (_snapIndex + 1) % SnapSteps.Length;
-        Roll.SnapTicks = SnapSteps[_snapIndex];
-        if (sender is ContentControl cc)
-        {
-            cc.Content = SnapNames[_snapIndex];
-        }
-        StatusText.Text = $"吸附单位：{SnapNames[_snapIndex]} 拍";
+        var i = Math.Max(0, Array.IndexOf(SnapSteps, Roll.SnapTicks));
+        var next = SnapSteps[(i + 1) % SnapSteps.Length];
+        ApplySnap(next);
+        StatusText.Text = $"吸附单位：{SnapNameOf(next)} 拍";
     }
 
     private static string FormatTime(double seconds)
@@ -607,6 +689,11 @@ public partial class MainView : UserControl
     {
         MarkActive(BottomPlayButton, playing);
         ToolTip.SetTip(BottomPlayButton, playing ? "停止" : "播放");
+        // 图标随状态切换：播放中显示暂停
+        if (this.FindControl<Avalonia.Controls.PathIcon>("BottomPlayIcon") is { } icon)
+        {
+            icon.Data = (Avalonia.Media.Geometry?)this.FindResource(playing ? "PhPause" : "PhPlay");
+        }
     }
 
     private void OnRewindClick(object? sender, RoutedEventArgs e)
@@ -617,11 +704,15 @@ public partial class MainView : UserControl
 
     private bool _loop;
 
-    private void OnLoopClick(object? sender, RoutedEventArgs e)
+    private void OnLoopClick(object? sender, RoutedEventArgs e) => SetLoop(!_loop);
+
+    private void SetLoop(bool on)
     {
-        _loop = !_loop;
-        MarkActive(LoopButton, _loop);
-        StatusText.Text = _loop ? "循环播放已开启" : "循环播放已关闭";
+        _loop = on;
+        MarkActive(LoopButton, on);
+        AppSettings.Current.Loop = on;
+        AppSettings.Current.Save();
+        StatusText.Text = on ? "循环播放已开启" : "循环播放已关闭";
     }
 
     private void OnZoomInClick(object? sender, RoutedEventArgs e) => Roll.ZoomBy(1.4);
@@ -648,8 +739,16 @@ public partial class MainView : UserControl
 
     private void OnBreathToggle(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        var on = (sender as MenuItem)?.IsChecked == true;
+        SetBreath((sender as MenuItem)?.IsChecked == true);
+    }
+
+    /// <summary>开关呼吸音（引擎别名 + 持久化 + 状态栏）。</summary>
+    private void SetBreath(bool on)
+    {
         NanoFish.Interop.NanoFish.SetBreathAlias(on ? "br" : null);
+        AppSettings.Current.BreathEnabled = on;
+        AppSettings.Current.Save();
+        InvalidateRender();
         StatusText.Text = on ? "呼吸音已开启（休止处插 br）" : "呼吸音已关闭";
     }
 

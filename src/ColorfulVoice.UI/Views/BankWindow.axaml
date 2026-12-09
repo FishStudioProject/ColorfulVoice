@@ -1,9 +1,23 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:arcm="using:TKCode.Arc.Mobile"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="ColorfulVoice.Views.BankWindow"
              x:CompileBindings="False"
              FontFamily="{StaticResource DefaultFontFamily}">
+
+  <UserControl.Styles>
+    <!-- 列表选中态：用浅色底替代系统默认的蓝色高亮，与整体配色一致 -->
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#EEF0F8" />
+    </Style>
+    <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E4E7F4" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F4F5FA" />
+    </Style>
+  </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20">
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
@@ -12,26 +26,35 @@
         <TextBlock x:Name="SummaryText" Text="把音源文件夹压缩成 zip 后安装（同 OpenUtau Mobile）"
                    FontSize="12" Foreground="#6E6E7A" TextWrapping="Wrap" />
       </StackPanel>
-      <arc:Button Grid.Column="1" Variant="Primary" Content="安装音源（ZIP）"
-                  Click="OnInstallZipClick" VerticalAlignment="Center" />
+      <arc:Button Grid.Column="1" Variant="Primary" Click="OnInstallZipClick" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <PathIcon Width="16" Height="16" Data="{DynamicResource PhArchive}" />
+          <TextBlock Text="安装音源（ZIP）" VerticalAlignment="Center" />
+        </StackPanel>
+      </arc:Button>
     </Grid>
 
     <Border Grid.Row="2" BorderBrush="#E4E6EF" BorderThickness="1" CornerRadius="10">
       <Grid>
-        <TextBlock x:Name="EmptyHint" IsVisible="False" Margin="16"
-                   Text="还没有安装音源。把音源文件夹压缩成 zip，再点右上角「安装音源（ZIP）」。"
-                   FontSize="13" Foreground="#8A8A96" TextWrapping="Wrap" />
+        <arc:EmptyState x:Name="EmptyHint" IsVisible="False" Margin="16"
+                        Title="还没有安装音源"
+                        Description="把音源文件夹压缩成 zip，再点右上角「安装音源（ZIP）」。" />
         <ListBox x:Name="BankList" Background="Transparent" SelectionChanged="OnBankSelectionChanged">
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <Grid ColumnDefinitions="*,Auto" Margin="0,4">
-                <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="#15151C" />
-                  <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="#8A8A96" />
-                </StackPanel>
-                <arc:Button Grid.Column="1" Variant="Ghost" Size="Small" Content="删除"
-                            Tag="{Binding Id}" Click="OnDeleteBankClick" VerticalAlignment="Center" />
-              </Grid>
+              <arcm:ListCell Padding="4,2">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="#15151C" />
+                    <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="#8A8A96" />
+                  </StackPanel>
+                  <arc:Button Grid.Column="1" Variant="Ghost" Size="Small"
+                              ToolTip.Tip="删除这个音源" Tag="{Binding Id}"
+                              Click="OnDeleteBankClick" VerticalAlignment="Center">
+                    <PathIcon Width="16" Height="16" Data="{DynamicResource PhTrash}" />
+                  </arc:Button>
+                </Grid>
+              </arcm:ListCell>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>

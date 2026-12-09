@@ -1,9 +1,23 @@
 <UserControl xmlns="https://github.com/avaloniaui"
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+        xmlns:arcm="using:TKCode.Arc.Mobile"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ColorfulVoice.Views.ProjectsWindow"
         x:CompileBindings="False"
         FontFamily="{StaticResource DefaultFontFamily}">
+
+  <UserControl.Styles>
+    <!-- 列表选中态：用浅色底替代系统默认的蓝色高亮，与整体配色一致 -->
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#EEF0F8" />
+    </Style>
+    <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E4E7F4" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F4F5FA" />
+    </Style>
+  </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*,Auto" Margin="20">
     <StackPanel Spacing="4">
@@ -15,12 +29,15 @@
       <ListBox x:Name="ProjectList">
         <ListBox.ItemTemplate>
           <DataTemplate>
-            <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+            <arcm:ListCell Padding="4,2">
+            <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="2">
                 <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#15151C" />
-                <TextBlock Text="{Binding Path}" FontSize="11" Foreground="#8A8A96" />
+                <TextBlock Text="{Binding Path}" FontSize="11" Foreground="#8A8A96" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <arc:Button Variant="Secondary" Grid.Column="1" Content="⋯" Padding="10,4" VerticalAlignment="Center">
+              <arc:Button Variant="Ghost" Size="Small" Grid.Column="1" Padding="8,4"
+                          ToolTip.Tip="更多操作" VerticalAlignment="Center">
+                <PathIcon Width="16" Height="16" Data="{DynamicResource PhDotsThree}" />
                 <Button.Flyout>
                   <MenuFlyout>
                     <MenuItem Header="打开" Click="OnOpenItemClick" />
@@ -30,6 +47,7 @@
                 </Button.Flyout>
               </arc:Button>
             </Grid>
+            </arcm:ListCell>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>

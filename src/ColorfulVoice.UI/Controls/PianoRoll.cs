@@ -205,7 +205,11 @@ public sealed class PianoRoll : Control
         DrawPitchCurves(context, w, h);
 
         // 小节号 + 播放头
-        var barTicks = _layout.SnapTicks * 16;
+        var barTicks = BarTicks;
+        while (barTicks * _layout.PixelsPerTick < 40)
+        {
+            barTicks *= 2; // 缩得很小时每 2/4 小节标一次，避免数字重叠
+        }
         var firstBar = Math.Max(0, _layout.XToTick(_layout.KeyboardWidth) / barTicks * barTicks);
         for (var t = firstBar; t <= _layout.XToTick(w); t += barTicks)
         {
@@ -254,10 +258,19 @@ public sealed class PianoRoll : Control
 
     private void DrawGrid(DrawingContext context, double w, double h)
     {
-        // 1/4 拍细线、1 拍中线、4 拍小节线
+        // 细线（吸附单位）、中线（1 拍 = 480 tick）、粗线（1 小节 = 4 拍 = 1920 tick）。
+        // 小节/拍的位置是固定的，不能跟着吸附单位变——否则吸附改成 1/16 时
+        // 每一拍都会被当成一个小节，标尺上的小节号会翻 4 倍。
         var startTick = Math.Max(0, _layout.XToTick(_layout.KeyboardWidth));
         var endTick = _layout.XToTick(w);
         var step = _layout.SnapTicks;
+
+        // 吸附单位很小时细线会挤成一片，按像素密度逐级放大（不影响吸附精度）
+        const double MinLineGap = 12.0;
+        while (step * _layout.PixelsPerTick < MinLineGap && step < BeatTicks)
+        {
+            step *= 2;
+        }
         for (var tick = startTick / step * step; tick <= endTick; tick += step)
         {
             var x = Math.Floor(_layout.TickToX(tick)) + 0.5;
@@ -265,12 +278,18 @@ public sealed class PianoRoll : Control
             {
                 continue;
             }
-            var pen = tick % (step * 16) == 0 ? BarPen
-                : tick % (step * 4) == 0 ? BeatPen
+            var pen = tick % BarTicks == 0 ? BarPen
+                : tick % BeatTicks == 0 ? BeatPen
                 : GridPen;
             context.DrawLine(pen, new Point(x, 0), new Point(x, h));
         }
     }
+
+    /// <summary>1 拍 = 480 tick（UTAU 固定）。</summary>
+    private const long BeatTicks = 480;
+
+    /// <summary>1 小节 = 4 拍。</summary>
+    private const long BarTicks = BeatTicks * 4;
 
     private void DrawNotes(DrawingContext context, double w, double h)
     {

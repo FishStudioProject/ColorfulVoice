@@ -28,6 +28,11 @@ public sealed class AudioPlayback : IDisposable
 
     public bool IsPlaying { get; private set; }
 
+    /// <summary>播放增益（0..1），在推送时逐样本缩放；1 为原始音量。</summary>
+    public float Gain { get; set; } = 1f;
+
+    private float[] _pushBuffer = Array.Empty<float>();
+
     /// <summary>已播放秒数（设备时钟）。</summary>
     public double PositionSeconds =>
         NativeMethods.nanofish_player_position(_player) / (double)SampleRate;
@@ -74,9 +79,26 @@ public sealed class AudioPlayback : IDisposable
         }
         // 每次补 1 秒，UI 定时器偶尔抖动也不会断流
         var chunk = Math.Min(SampleRate, _samples.Length - _cursor);
+        if (_pushBuffer.Length < chunk)
+        {
+            _pushBuffer = new float[chunk];
+        }
+        // 音量在推送时应用：改动音量对正在播放的片段也生效
+        var gain = Gain;
+        if (Math.Abs(gain - 1f) < 1e-4)
+        {
+            Array.Copy(_samples, _cursor, _pushBuffer, 0, chunk);
+        }
+        else
+        {
+            for (var i = 0; i < chunk; i++)
+            {
+                _pushBuffer[i] = _samples[_cursor + i] * gain;
+            }
+        }
         unsafe
         {
-            fixed (float* p = &_samples[_cursor])
+            fixed (float* p = &_pushBuffer[0])
             {
                 var written = NativeMethods.nanofish_player_push(_player, p, (uint)chunk);
                 _cursor += (int)written;

@@ -15,6 +15,10 @@ public partial class MainWindow : Window
 
     public void ShowMorePage() => View.ShowMorePage();
 
+    public void ShowSettingsPage() => View.ShowSettingsPage();
+
+    public void ShowAboutPage() => View.ShowAboutPage();
+
     public void SeekPreview(long tick) => View.SeekPreview(tick);
 
     public void SelectPreview(int index) => View.SelectPreview(index);

@@ -50,7 +50,7 @@
         </arc:Button>
         <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnImportClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-            <PathIcon Width="24" Height="24" Data="{DynamicResource PhDownloadsimple}" />
+            <PathIcon Width="24" Height="24" Data="{DynamicResource PhDownloadSimple}" />
             <TextBlock Text="导入项目" VerticalAlignment="Center" />
           </StackPanel>
         </arc:Button>
@@ -79,7 +79,7 @@
         </arc:Button>
         <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnImportClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-            <PathIcon Width="24" Height="24" Data="{DynamicResource PhDownloadsimple}" />
+            <PathIcon Width="24" Height="24" Data="{DynamicResource PhDownloadSimple}" />
             <TextBlock Text="导入项目" VerticalAlignment="Center" />
           </StackPanel>
         </arc:Button>
