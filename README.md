@@ -1,9 +1,59 @@
 # ColorfulVoice
 
+**0.1.0 Preview（代号 Hongya）** — 早期测试版，功能可用但接口仍会变。
+
 引擎与宿主绝对分离的歌声合成器：
 
 - **NanoFish**（Rust，`cdylib` + `rlib`）：纯 DSP 计算与 C ABI 导出，不认识任何 UI。
 - **ColorfulVoice**（Avalonia / C#）：Skia 自绘 UI 与业务逻辑，通过 P/Invoke 直接映射 Rust 内存。
+
+
+## 快速开始
+
+想直接听一段效果，三步就够：
+
+```bash
+# 1) 编译引擎（Rust）与宿主（.NET 8）
+cd NanoFish && cargo build --release
+cd ../ColorfulVoice && ./scripts/build.sh
+
+# 2) 启动桌面端
+dotnet run -c Release --project src/ColorfulVoice.App
+```
+
+然后在应用里 **更多 → 音源管理** 导入一个 UTAU 音源（含 `oto.ini` 的文件夹或 zip），
+回到编辑器在卷帘空白处拖动即可画音符，按空格试听，**更多 → 导出 WAV** 出成品。
+
+没有音源也能画谱、调音高曲线、存工程——只是渲染不出声。
+
+### 我需要准备什么
+
+| 项目 | 要求 |
+| --- | --- |
+| Rust | 1.75+（引擎） |
+| .NET | 8.0 SDK（桌面）/ 10.0 SDK + Android workload（Android） |
+| 音源 | 任意 UTAU 格式音源（CV / VCV / CVVC），需要 `oto.ini` |
+
+### 工程文件
+
+`.cvproj`（JSON）保存 UST 表达不了的内容：**音源路径、力度、颤音、音高曲线（PBS/PBW/PBY）**。
+`.ust` 仍可导入导出，但那些参数不在 UST 里，跨设备搬运请用 `.cvproj`。
+
+### 已知限制（0.1.0）
+
+- 只有单轨；多轨引擎已支持，宿主界面还没做。
+- 没有节拍器和拍号，也没有自动保存。
+- Android 端未在真机验证过（桌面端验证充分）。
+- 插件系统、批量渲染、崩溃恢复都还没有。
+
+## 许可证
+
+**AGPL-3.0-or-later**，见 [LICENSE](LICENSE)。引擎仓库 [NanoFish](https://github.com/FishStudioProject/NanoFish) 同许可证。
+
+简单说：你可以自由使用、修改、分发；但如果把它作为网络服务提供给别人用，
+必须公开你修改后的源码。想用在闭源商业产品里请联系作者另谈授权。
+
+## 仓库结构
 
 ```
 工作区/

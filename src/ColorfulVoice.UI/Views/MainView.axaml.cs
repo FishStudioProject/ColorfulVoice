@@ -18,6 +18,11 @@ public partial class MainView : UserControl
     private string? _ustPath;
     private string? _otoPath;
     private string? _voiceDir;
+    /// <summary>当前 .cvproj 工程路径（null = 还没存过）。</summary>
+    private string? _projectPath;
+
+    /// <summary>有未保存的编辑（标题上显示 *）。</summary>
+    private bool _dirty;
     private readonly List<PianoNote> _notes = new();
     private readonly Dictionary<int, string> _extras = new();
 
@@ -45,7 +50,12 @@ public partial class MainView : UserControl
         Roll.NoteDoubleClicked += OnNoteDoubleClicked;
         Roll.NoteCreated += note =>
             StatusText.Text = $"新建音符 {note.Lyric} · {note.LengthTicks} tick · 音高 {note.NoteNum}";
-        Roll.NotesChanged += InvalidateRender;
+        Roll.NotesChanged += () =>
+        {
+            InvalidateRender();
+            _dirty = true;
+            UpdateHeaderInfo();
+        };
         UpdateHeaderInfo();
         AttachedToVisualTree += (_, _) => Roll.FitToNotes();
 
@@ -108,7 +118,8 @@ public partial class MainView : UserControl
 
         // 窄屏只留"主页 / 预览 / ⋯"
         MoreButton.IsVisible = true;
-        SaveButton.IsVisible = !compact;
+        SaveProjectButton.IsVisible = !compact;
+        OpenProjectButton.IsVisible = !compact;
         TitleBlock.Margin = compact ? new Avalonia.Thickness(0, 0, 0, 0) : default;
     }
     /// <summary>把持久化的设置应用到当前会话（吸附、循环、呼吸音）。</summary>
@@ -150,6 +161,10 @@ public partial class MainView : UserControl
     private void OnNewProject()
     {
         _notes.Clear();
+        _extras.Clear();
+        _projectPath = null;
+        _ustPath = null;
+        _dirty = false;
         Roll.Notes = _notes;
         UpdateHeaderInfo();
         StatusText.Text = "在卷帘空白处拖拽即可画音符";
@@ -210,8 +225,15 @@ public partial class MainView : UserControl
         var view = new ProjectsWindow();
         view.OpenRequested += path =>
         {
-            OpenUst(path);
-            ShowEditor();
+            if (path.EndsWith(".cvproj", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenProject(path);
+            }
+            else
+            {
+                OpenUst(path);
+                ShowEditor();
+            }
         };
         await ShowOverlayAsync(view, "最近项目");
     }
@@ -378,6 +400,177 @@ public partial class MainView : UserControl
             StatusText.Text = $"保存失败：{ex.Message}";
         }
     }
+
+    /// <summary>保存 .cvproj 工程（含音源、力度、颤音、音高曲线）。</summary>
+    private async void OnSaveProjectClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_projectPath is not null)
+            {
+                WriteProject(_projectPath);
+                StatusText.Text = $"已保存 {System.IO.Path.GetFileName(_projectPath)} · {_notes.Count} 个音符";
+                return;
+            }
+
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "保存工程",
+                SuggestedFileName = "未命名工程.cvproj",
+                DefaultExtension = "cvproj",
+                FileTypeChoices = new[]
+                {
+                    new FilePickerFileType("ColorfulVoice 工程") { Patterns = new[] { "*.cvproj" } },
+                },
+            });
+            if (file is null)
+            {
+                return;
+            }
+
+            var path = file.Path.LocalPath;
+            WriteProject(path);
+            _projectPath = path;
+            RecentProjects.Add(path);
+            StatusText.Text = $"已保存 {System.IO.Path.GetFileName(path)} · {_notes.Count} 个音符";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"保存工程失败：{ex.Message}";
+        }
+    }
+
+    /// <summary>把当前状态写成 .cvproj（不动磁盘上的 UST）。</summary>
+    private void WriteProject(string path)
+    {
+        var title = ProjectFile.TitleFromPath(path);
+        var project = ProjectFile.FromEditor(
+            title, Roll.Tempo, _otoPath, _ustPath, _notes, _extras);
+        project.App = $"ColorfulVoice {typeof(MainView).Assembly.GetName().Version?.ToString(3)}";
+        project.Save(path);
+        _dirty = false;
+        UpdateHeaderInfo();
+    }
+
+    /// <summary>另存为：总是弹文件选择器。</summary>
+    private async void OnSaveProjectAsClick(object? sender, RoutedEventArgs e)
+    {
+        _projectPath = null;
+        OnSaveProjectClick(sender, e);
+        await Task.CompletedTask;
+    }
+
+    /// <summary>打开 .cvproj 工程。</summary>
+    public void OpenProject(string path)
+    {
+        try
+        {
+            var project = ProjectFile.Load(path);
+            var (notes, extras) = project.ToEditor();
+
+            _notes.Clear();
+            _extras.Clear();
+            foreach (var n in notes)
+            {
+                _notes.Add(n);
+            }
+            foreach (var kv in extras)
+            {
+                _extras[kv.Key] = kv.Value;
+            }
+
+            Roll.Tempo = Math.Max(20, project.Tempo);
+            _projectPath = path;
+            _ustPath = project.SourceUst;
+            _dirty = false;
+
+            // 音源：工程里记的路径优先，失效则回退到音源库
+            _otoPath = project.OtoPath is not null && System.IO.File.Exists(project.OtoPath)
+                ? project.OtoPath
+                : null;
+            var fromLibrary = false;
+            if (_otoPath is null)
+            {
+                var current = Services.VoicebankStore.Current;
+                if (current is not null && System.IO.File.Exists(current.OtoPath))
+                {
+                    _otoPath = current.OtoPath;
+                    fromLibrary = true;
+                }
+            }
+            _voiceDir = _otoPath is null ? null : System.IO.Path.GetDirectoryName(_otoPath);
+
+            InvalidateRender();
+            Roll.FitToNotes();
+            UpdateHeaderInfo();
+            RecentProjects.Add(path);
+            ShowEditor();
+
+            var bankNote = _otoPath is null
+                ? " · 未绑定音源"
+                : fromLibrary
+                    ? $" · 工程原音源缺失，已用音源库：{System.IO.Path.GetFileName(_voiceDir)}"
+                    : $" · 音源：{System.IO.Path.GetFileName(_voiceDir)}";
+            StatusText.Text = $"已打开工程 {project.Title} · {notes.Count} 个音符{bankNote}";
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[OpenProject] {ex}");
+            StatusText.Text = $"打开工程失败：{ex.Message}";
+        }
+    }
+
+    /// <summary>选择并打开 .cvproj / .ust / .zip。</summary>
+    private async void OnOpenProjectClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "打开工程",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("ColorfulVoice 工程") { Patterns = new[] { "*.cvproj" } },
+                    new FilePickerFileType("UST 工程 / 压缩包") { Patterns = new[] { "*.ust", "*.zip" } },
+                },
+            });
+            if (files.Count == 0)
+            {
+                return;
+            }
+
+            var path = files[0].Path.LocalPath;
+            if (path.EndsWith(".cvproj", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenProject(path);
+                return;
+            }
+
+            var imported = await Services.UstImporter.ImportAsync(files[0]);
+            OpenUst(imported.UstPath);
+            if (imported.FromZip)
+            {
+                StatusText.Text += $"（来自 zip，附带 {imported.ExtraFiles} 个文件）";
+            }
+            ShowEditor();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"打开失败：{ex.Message}";
+        }
+    }
+
+    /// <summary>撤销 / 重做 / 删除选中：给触屏用的入口（键盘之外）。</summary>
+    private void OnUndoClick(object? sender, RoutedEventArgs e) => Roll.UndoForUi();
+
+    private void OnRedoClick(object? sender, RoutedEventArgs e) => Roll.RedoForUi();
+
+    private void OnDeleteSelectionClick(object? sender, RoutedEventArgs e) => Roll.DeleteSelectionForUi();
+
+    private void OnCopySelectionClick(object? sender, RoutedEventArgs e) => Roll.CopyForUi();
+
+    private void OnPasteClick(object? sender, RoutedEventArgs e) => Roll.PasteForUi();
 
     private void OnPlayClick(object? sender, RoutedEventArgs e) => TogglePlayback();
 
@@ -597,7 +790,8 @@ public partial class MainView : UserControl
             bank = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(_otoPath) ?? _otoPath);
         }
         BankChipText.Text = bank;
-        InfoText.Text = $"{_notes.Count} 个音符 · Tempo {Roll.Tempo:0}";
+        var dirty = _dirty ? " *" : string.Empty;
+        InfoText.Text = $"{_notes.Count} 个音符 · Tempo {Roll.Tempo:0}{dirty}";
     }
 
     /// <summary>把 Velocity 写进 UST 附加行（去掉旧的同名行，避免重复）。</summary>

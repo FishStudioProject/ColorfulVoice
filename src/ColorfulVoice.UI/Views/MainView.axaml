@@ -74,17 +74,26 @@
         <arc:Button x:Name="PlayButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="预览播放" Click="OnPlayClick">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhPlay}" />
         </arc:Button>
-        <arc:Button x:Name="SaveButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="保存 UST" Click="OnSaveClick">
+        <arc:Button x:Name="SaveProjectButton" Variant="Ghost" Size="Small" Classes="tool"
+                    ToolTip.Tip="保存工程（.cvproj，保留音源/力度/颤音/音高曲线）" Click="OnSaveProjectClick">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhFloppyDisk}" />
+        </arc:Button>
+        <arc:Button x:Name="OpenProjectButton" Variant="Ghost" Size="Small" Classes="tool"
+                    ToolTip.Tip="打开工程" Click="OnOpenProjectClick">
+          <PathIcon Width="18" Height="18" Data="{DynamicResource PhFolderOpen}" />
         </arc:Button>
         <arc:Button x:Name="MoreButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="更多">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhDotsThree}" />
           <Button.Flyout>
             <MenuFlyout>
+              <MenuItem Header="保存工程（.cvproj）" Click="OnSaveProjectClick" />
+              <MenuItem Header="另存工程为…" Click="OnSaveProjectAsClick" />
+              <MenuItem Header="打开工程…" Click="OnOpenProjectClick" />
+              <Separator />
               <MenuItem Header="音源管理…" Click="OnBankClick" />
               <MenuItem Header="歌词（うた）…" Click="OnLyricsClick" />
               <MenuItem Header="呼吸音（br）" ToggleType="CheckBox" Click="OnBreathToggle" />
-              <MenuItem Header="保存 UST" Click="OnSaveClick" />
+              <MenuItem Header="导出 UST（兼容 UTAU）" Click="OnSaveClick" />
               <MenuItem Header="导出 WAV…" Click="OnExportWavClick" />
             </MenuFlyout>
           </Button.Flyout>
@@ -112,6 +121,30 @@
           <arc:Button x:Name="EraserTool" Variant="Ghost" Size="Small" Classes="tool"
                       ToolTip.Tip="橡皮：划过来删除音符" Click="OnEraserToolClick">
             <PathIcon Width="16" Height="16" Data="{DynamicResource PhEraser}" />
+          </arc:Button>
+
+          <Border Width="1" Background="#E4E6EF" Margin="6,6" />
+
+          <!-- 触屏可达的编辑操作（键盘快捷键之外的入口） -->
+          <arc:Button x:Name="UndoButton" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="撤销" Click="OnUndoClick">
+            <PathIcon Width="16" Height="16" Data="{DynamicResource PhArrowUUpLeft}" />
+          </arc:Button>
+          <arc:Button x:Name="RedoButton" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="重做" Click="OnRedoClick">
+            <PathIcon Width="16" Height="16" Data="{DynamicResource PhArrowUUpRight}" />
+          </arc:Button>
+          <arc:Button x:Name="CopyButton" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="复制选中音符" Click="OnCopySelectionClick">
+            <PathIcon Width="16" Height="16" Data="{DynamicResource PhCopy}" />
+          </arc:Button>
+          <arc:Button x:Name="PasteButton" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="粘贴" Click="OnPasteClick">
+            <PathIcon Width="16" Height="16" Data="{DynamicResource PhClipboard}" />
+          </arc:Button>
+          <arc:Button x:Name="DeleteButton" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="删除选中音符" Click="OnDeleteSelectionClick">
+            <PathIcon Width="16" Height="16" Data="{DynamicResource PhTrash}" />
           </arc:Button>
 
           <Border Width="1" Background="#E4E6EF" Margin="6,6" />

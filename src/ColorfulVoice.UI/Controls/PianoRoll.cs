@@ -916,6 +916,42 @@ public sealed class PianoRoll : Control
         InvalidateVisual();
     }
 
+    // ---- 供触屏工具栏调用：键盘快捷键之外的可达入口 ----
+
+    /// <summary>撤销一步（等同 Ctrl+Z）。</summary>
+    public void UndoForUi()
+    {
+        Undo();
+        InvalidateVisual();
+    }
+
+    /// <summary>重做一步（等同 Ctrl+Y）。</summary>
+    public void RedoForUi()
+    {
+        Redo();
+        InvalidateVisual();
+    }
+
+    /// <summary>删除选中的音符（等同 Delete）。</summary>
+    public void DeleteSelectionForUi() => DeleteSelection();
+
+    /// <summary>把选中音符复制到内部剪贴板（等同 Ctrl+C）。</summary>
+    public void CopyForUi()
+    {
+        _clipboard = _selection.Select(n => n.Clone()).ToList();
+    }
+
+    /// <summary>粘贴剪贴板内容（等同 Ctrl+V）。</summary>
+    public void PasteForUi() => Paste();
+
+    /// <summary>当前是否有可撤销 / 可重做的步骤（工具栏据此启用按钮）。</summary>
+    public bool CanUndo => _undo.Count > 0;
+
+    public bool CanRedo => _redo.Count > 0;
+
+    /// <summary>选中的音符数量。</summary>
+    public int SelectionCount => _selection.Count;
+
     /// <summary>把播放头移到指定 tick（用于调试与截图）。</summary>
     public void Seek(long tick)
     {

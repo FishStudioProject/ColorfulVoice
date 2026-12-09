@@ -124,6 +124,11 @@ if (args.Contains("--save-test"))
     return SaveTest();
 }
 
+if (args.Contains("--project-test"))
+{
+    return ProjectTest();
+}
+
 if (args.Contains("--audio-test"))
 {
     return AudioTest();
@@ -377,6 +382,67 @@ static int SaveTest()
              && back.Notes.Any(n => n.Extras.Contains("Envelope="))
              && back.Notes[0].Lyric == "か";
     Console.WriteLine(ok ? "保存往返 OK（PBS/Envelope 保留）" : "保存往返失败");
+    return ok ? 0 : 1;
+}
+
+/// <summary>
+/// 工程文件往返：.cvproj 必须保住 UST 表达不了的东西——
+/// 力度、颤音、音高曲线、音源路径。只测这一条链路，不碰 UI。
+/// </summary>
+static int ProjectTest()
+{
+    var path = Path.Combine(Path.GetTempPath(), "cv-project-" + Guid.NewGuid().ToString("N")[..8] + ".cvproj");
+
+    var curve = new NanoFish.Interop.PitchCurve();
+    curve.Points.Add(new NanoFish.Interop.PitchPoint { X = 0, Y = 0, Shape = '\0' });
+    curve.Points.Add(new NanoFish.Interop.PitchPoint { X = 120, Y = 2.5, Shape = 's' });
+    curve.Points.Add(new NanoFish.Interop.PitchPoint { X = 240, Y = -1, Shape = 'r' });
+
+    var notes = new List<ColorfulVoice.Controls.PianoNote>
+    {
+        new() { Id = 0, StartTick = 0, LengthTicks = 480, NoteNum = 60, Lyric = "か",
+                Velocity = 140, VibratoDepth = 35, VibratoPeriod = 220, Curve = curve },
+        new() { Id = 1, StartTick = 480, LengthTicks = 240, NoteNum = 64, Lyric = "R" },
+    };
+    var extras = new Dictionary<int, string> { [0] = "Flags=g-5\nEnvelope=0,10,50,90,100,0,0,50,0" };
+
+    var project = ColorfulVoice.Services.ProjectFile.FromEditor(
+        "往返测试", 132, "/tmp/voice/oto.ini", "/tmp/song.ust", notes, extras);
+    project.Save(path);
+
+    var loaded = ColorfulVoice.Services.ProjectFile.Load(path);
+    var (back, backExtras) = loaded.ToEditor();
+
+    var ok = back.Count == 2
+             && loaded.Tempo == 132
+             && loaded.OtoPath == "/tmp/voice/oto.ini"
+             && loaded.SourceUst == "/tmp/song.ust"
+             && back[0].Velocity == 140
+             && Math.Abs(back[0].VibratoDepth - 35) < 0.001
+             && Math.Abs(back[0].VibratoPeriod - 220) < 0.001
+             && back[0].Curve is { Points.Count: 3 }
+             && Math.Abs(back[0].Curve!.Points[1].Y - 2.5) < 0.001
+             && back[0].Curve!.Points[1].Shape == 's'
+             && back[0].Curve!.Points[2].Shape == 'r'
+             && back[1].Lyric == "R"
+             && backExtras.TryGetValue(0, out var extra)
+             && extra.Contains("Envelope=");
+
+    Console.WriteLine($"工程往返：音符={back.Count} tempo={loaded.Tempo} " +
+                      $"力度={back[0].Velocity} 颤音={back[0].VibratoDepth}/{back[0].VibratoPeriod} " +
+                      $"曲线点={back[0].Curve?.Points.Count ?? 0} 附加={backExtras.Count}");
+
+    // 空工程也必须能存能读（新建后立刻保存的场景）
+    var emptyPath = Path.Combine(Path.GetTempPath(), "cv-empty-" + Guid.NewGuid().ToString("N")[..8] + ".cvproj");
+    ColorfulVoice.Services.ProjectFile.FromEditor(
+        "空工程", 120, null, null, Array.Empty<ColorfulVoice.Controls.PianoNote>(),
+        new Dictionary<int, string>()).Save(emptyPath);
+    var empty = ColorfulVoice.Services.ProjectFile.Load(emptyPath);
+    ok &= empty.Notes.Count == 0 && empty.OtoPath is null;
+    Console.WriteLine($"空工程：音符={empty.Notes.Count} 音源={(empty.OtoPath ?? "无")}");
+
+    try { File.Delete(path); File.Delete(emptyPath); } catch { }
+    Console.WriteLine(ok ? "工程保存往返 OK（力度/颤音/曲线/音源全保留）" : "工程保存往返失败");
     return ok ? 0 : 1;
 }
 
