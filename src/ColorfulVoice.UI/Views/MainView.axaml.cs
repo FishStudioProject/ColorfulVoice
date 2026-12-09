@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
@@ -161,8 +162,34 @@ public partial class MainView : UserControl
 
     public void ShowMorePage() => ShowMore();
 
+    private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        // XAML 初始化 SelectedIndex 时字段还没赋值，这里用 sender 判断
+        if (sender is not SelectingItemsControl list || list.SelectedIndex < 0)
+        {
+            return;
+        }
+        if (list.SelectedIndex == 0)
+        {
+            ShowHome();
+        }
+        else
+        {
+            ShowMore();
+        }
+    }
+
     private void ShowMore()
     {
+        if (Home is null || More is null)
+        {
+            return;
+        }
+        if (TabBar is not null)
+        {
+            TabBar.SelectedIndex = 1;
+            TabBar.IsVisible = true;
+        }
         Home.IsVisible = false;
         Editor.IsVisible = false;
         More.IsVisible = true;
@@ -170,6 +197,15 @@ public partial class MainView : UserControl
 
     private void ShowHome()
     {
+        if (Home is null || More is null)
+        {
+            return; // XAML 初始化期间字段尚未赋值
+        }
+        if (TabBar is not null)
+        {
+            TabBar.SelectedIndex = 0;
+            TabBar.IsVisible = true;
+        }
         More.IsVisible = false;
         Editor.IsVisible = false;
         Home.IsVisible = true;
@@ -177,6 +213,10 @@ public partial class MainView : UserControl
 
     private void ShowEditor()
     {
+        if (TabBar is not null)
+        {
+            TabBar.IsVisible = false;
+        }
         Home.IsVisible = false;
         More.IsVisible = false;
         Editor.IsVisible = true;

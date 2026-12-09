@@ -24,7 +24,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="*,Auto">
+  <Grid RowDefinitions="*">
     <!-- 宽屏：左标题、右按钮 -->
     <Grid x:Name="WideRoot" Grid.Row="0" ColumnDefinitions="*,Auto" Margin="56,44,56,0">
       <StackPanel VerticalAlignment="Center" Spacing="6">
@@ -82,25 +82,5 @@
         </arc:Button>
       </StackPanel>
     </Grid>
-
-    <!-- 底部导航：点击「…」向上展开菜单 -->
-    <StackPanel Grid.Row="1" x:Name="DockHost" HorizontalAlignment="Center" Spacing="8" Margin="0,16,0,24">
-
-      <Border Background="#F2F3F7" BorderBrush="#E3E5EE" BorderThickness="1"
-              CornerRadius="28" Padding="8,6">
-        <StackPanel Orientation="Horizontal" Spacing="2">
-          <arc:Button ToolTip.Tip="首页" Variant="Ghost" Size="Small" Width="44" Height="44" Padding="0"
-                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhHouse}" />
-          </arc:Button>
-          <arc:Button ToolTip.Tip="更多" Variant="Ghost" Size="Small"
-                      Width="44" Height="44" Padding="0"
-                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                      Click="OnMoreClick">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhDotsthree}" />
-          </arc:Button>
-        </StackPanel>
-      </Border>
-    </StackPanel>
   </Grid>
 </UserControl>

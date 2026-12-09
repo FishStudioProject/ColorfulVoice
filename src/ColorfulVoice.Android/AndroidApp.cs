@@ -2,6 +2,7 @@ using Android.App;
 using Avalonia;
 using Avalonia.Android;
 using TKCode.Arc;
+using TKCode.Arc.Mobile;
 
 namespace ColorfulVoice.Android;
 
@@ -18,6 +19,8 @@ public class AndroidApp : AvaloniaAndroidApplication<App>
         base.CustomizeAppBuilder(builder)
             .UseArc(arc => arc
                 .UseArcControls()
+                .UseArcMobile()
+                .UseArcSpecial()
                 .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.System)
                     .Accent(TKCode.Arc.ArcAccentPreset.Neutral)));
 }

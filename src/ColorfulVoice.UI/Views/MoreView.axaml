@@ -14,14 +14,9 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*" Margin="28,24,28,20">
-    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,20">
-      <arc:Button Variant="Ghost" Size="Small" Width="40" Height="40" Padding="0"
-                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Click="OnBackClick" ToolTip.Tip="返回">
-        <PathIcon Width="18" Height="18" Data="{DynamicResource PhHouse}" />
-      </arc:Button>
-      <TextBlock Grid.Column="1" Text="更多" FontSize="26" FontWeight="SemiBold"
+  <Grid RowDefinitions="Auto,*" Margin="28,24,28,90">
+    <Grid Margin="0,0,0,20">
+      <TextBlock Text="更多" FontSize="26" FontWeight="SemiBold"
                  Foreground="#15151C" VerticalAlignment="Center" Margin="8,0,0,0" />
     </Grid>
 

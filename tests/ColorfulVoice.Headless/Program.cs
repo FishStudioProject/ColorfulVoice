@@ -1,3 +1,5 @@
+using TKCode.Arc;
+using TKCode.Arc.Mobile;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -47,6 +49,12 @@ AppBuilder.Configure<App>()
     .UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .WithInterFont()
+    .UseArc(arc => arc
+        .UseArcControls()
+        .UseArcMobile()
+        .UseArcSpecial()
+        .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.Light)
+            .Accent(TKCode.Arc.ArcAccentPreset.Neutral)))
     .SetupWithoutStarting();
 
 var width = 1080.0;

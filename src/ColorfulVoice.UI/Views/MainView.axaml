@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:arcm="using:TKCode.Arc.Mobile"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:ColorfulVoice.Controls"
              xmlns:views="using:ColorfulVoice.Views"
@@ -44,6 +45,13 @@
   <Grid>
     <views:HomeView x:Name="Home" />
     <views:MoreView x:Name="More" IsVisible="False" />
+
+    <arc:LiquidTabBar x:Name="TabBar" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                     Margin="0,0,0,24" SelectedIndex="0"
+                     SelectionChanged="OnTabSelectionChanged">
+      <arc:LiquidTabBarItem Label="首页" Value="home" Glyph="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />
+      <arc:LiquidTabBarItem Label="更多" Value="more" Glyph="M6 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm6 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm6 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z" />
+    </arc:LiquidTabBar>
 
     <Grid x:Name="Editor" RowDefinitions="Auto,*,Auto" Margin="16" IsVisible="False">
     <Grid x:Name="HeaderGrid" Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
