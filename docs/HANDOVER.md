@@ -37,10 +37,13 @@ dotnet run -c Release --project tests/ColorfulVoice.Headless -- /tmp/editor.png 
 # 引擎（手机试听需要 --audio）
 ../NanoFish/scripts/build-android-engine.sh --audio
 
-# APK（默认程序集打包，切勿改压缩设置，见 AGENTS.md）
-DOTNET_ROOT=/opt/dotnet9 dotnet publish -c Release -f net9.0-android \
+# APK（Avalonia 12 需要 .NET 10 + API 36；默认程序集打包，切勿改压缩设置）
+DOTNET_ROOT=/opt/dotnet10 dotnet publish -c Release -f net10.0-android \
+  -p:AndroidSdkDirectory=/opt/android-sdk \
   -p:RunAOTCompilation=false -p:AndroidEnableProfiledAot=false
 ```
+
+UI 栈：**Avalonia 12.1.6 + TKCode.Arc 1.3.0**（替代 SukiUI），minSdk 23。
 
 包名：`com.colorfulvoice.app`（旧包名 `com.novavoice.colorfulvoice` 需卸载）。
 详见 [android-ondevice.md](android-ondevice.md)。
