@@ -1,15 +1,24 @@
 <UserControl xmlns="https://github.com/avaloniaui"
-        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                 x:Class="ColorfulVoice.Views.LyricsWindow">
-  <StackPanel Margin="20" Spacing="10">
-    <TextBlock Text="按空格或标点切分，依次填入非休止音符（中文、假名、罗马音均可）"
-               Foreground="#6E6E7A" FontSize="12" TextWrapping="Wrap" />
-    <TextBox x:Name="LyricsBox" AcceptsReturn="True" TextWrapping="Wrap"
-             Watermark="ka ki ku ke ko" />
-    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ColorfulVoice.Views.LyricsWindow"
+             FontFamily="{StaticResource DefaultFontFamily}">
+  <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto" >
+    <StackPanel Spacing="4">
+      <TextBlock Text="うた（歌词）" FontSize="18" FontWeight="SemiBold" Foreground="#15151C" />
+      <TextBlock Text="按顺序填到音符上：空格或逗号分隔，换行会被忽略。假名、罗马音、中文均可。"
+                 Foreground="#6E6E7A" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <TextBox x:Name="LyricsBox" Grid.Row="1" Margin="0,12,0,0"
+             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"
+             Watermark="a i u e o&#x0a;ka ki ku ke ko" />
+    <TextBlock x:Name="CountText" Grid.Row="2" Margin="0,8,0,0"
+               FontSize="12" Foreground="#8A8A96" VerticalAlignment="Top" Text="" />
+
+    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,10,0,0">
       <arc:Button Content="取消" Click="OnCancel" Variant="Ghost" />
       <arc:Button Content="填入" Click="OnOk" Variant="Primary" />
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </UserControl>

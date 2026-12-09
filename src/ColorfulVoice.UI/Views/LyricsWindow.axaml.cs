@@ -19,6 +19,7 @@ public partial class LyricsWindow : UserControl
 
     private void OnOk(object? sender, RoutedEventArgs e)
     {
+        // PaintVoice 规则：换行不算一个音节，只在空格/标点处切分
         Syllables = (LyricsBox.Text ?? string.Empty)
             .Split(new[] { ' ', '\t', '\r', '\n', ',', '，', '。', '.', '/', '|', '、' },
                 StringSplitOptions.RemoveEmptyEntries)

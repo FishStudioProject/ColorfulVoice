@@ -500,7 +500,7 @@ public partial class MainView : UserControl
         try
         {
             var dialog = new Views.LyricsWindow();
-            if (!await ShowOverlayAsync(dialog, "批量歌词") || dialog.Syllables.Length == 0)
+            if (!await ShowOverlayAsync(dialog, "歌词（うた）") || dialog.Syllables.Length == 0)
             {
                 return;
             }

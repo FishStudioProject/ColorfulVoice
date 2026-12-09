@@ -104,11 +104,17 @@
       </TabItem>
     </TabControl>
 
-    <TextBlock x:Name="StatusText" Grid.Row="2"
-               Margin="2,10,0,0"
-               FontSize="12" Foreground="#8A8F9E"
-               TextTrimming="CharacterEllipsis"
-               Text="正在调用 NanoFish…" />
+    <!-- 底部条：左端「うた」入口（同 PaintVoice 把歌词输入放在时间条左侧） -->
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="2,10,0,0">
+      <arc:Button x:Name="LyricsButton" Variant="Secondary" Size="Small"
+                  Content="うた" ToolTip.Tip="输入歌词（按顺序填到音符上）"
+                  Click="OnLyricsClick" VerticalAlignment="Center" />
+      <TextBlock x:Name="StatusText" Grid.Column="1" Margin="10,0,0,0"
+                 VerticalAlignment="Center"
+                 FontSize="12" Foreground="#8A8F9E"
+                 TextTrimming="CharacterEllipsis"
+                 Text="正在调用 NanoFish…" />
+    </Grid>
     </Grid>
 
     <!-- 页面内浮层：Android 单视图不能创建 Window，所有二级界面都挂在这里 -->
