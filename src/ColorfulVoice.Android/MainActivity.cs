@@ -1,7 +1,6 @@
 using Android.App;
 using Android.Content.PM;
 using Avalonia;
-using TKCode.Arc;
 using Avalonia.Android;
 
 namespace ColorfulVoice.Android;
@@ -11,18 +10,8 @@ namespace ColorfulVoice.Android;
     Theme = "@style/Theme.AppCompat.Light.NoActionBar",
     MainLauncher = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
-public class MainActivity : AvaloniaMainActivity
+public class MainActivity : AvaloniaMainActivity<App>
 {
-    protected override AppBuilder CreateAppBuilder() =>
-        AppBuilder.Configure<App>().UseAndroid();
-
-    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
-        base.CustomizeAppBuilder(builder)
-            .UseArc(arc => arc
-                .UseArcControls()
-                .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.System)
-                    .Accent(TKCode.Arc.ArcAccentPreset.Neutral)));
-
     static MainActivity()
     {
         global::ColorfulVoice.App.TraceHook = Trace;
