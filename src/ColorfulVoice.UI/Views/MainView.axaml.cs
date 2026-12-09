@@ -142,7 +142,7 @@ public partial class MainView : UserControl
 
     private async void OnAboutRequested()
     {
-        await ShowOverlayAsync(new Views.AboutView(), "关于", ownHeader: true);
+        await ShowOverlayAsync(new Views.AboutView(), "关于");
     }
 
     private void OnBackClick(object? sender, RoutedEventArgs e) => ShowHome();
@@ -184,9 +184,7 @@ public partial class MainView : UserControl
             // 设置页只读或即时生效，用浮层左上角返回关闭
             case Views.SettingsView:
                 break;
-            // 关于页自绘页头，返回按钮由它自己发出
-            case Views.AboutView a:
-                a.BackRequested += () => CloseOverlay(false);
+            case Views.AboutView:
                 break;
         }
 

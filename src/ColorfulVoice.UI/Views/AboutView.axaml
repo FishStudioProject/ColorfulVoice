@@ -3,75 +3,115 @@
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:controls="using:ColorfulVoice.Controls"
              x:Class="ColorfulVoice.Views.AboutView"
+             Background="#FFFFFF"
              FontFamily="{StaticResource DefaultFontFamily}">
 
-  <!-- 海报式关于页：黑底 + 右侧洪崖洞线稿（代码绘制），左侧标题与版本 -->
-  <Panel Background="#0A0A0C">
-    <!-- 洪崖洞线稿：靠右铺满，压住画面下半部 -->
-    <controls:HongyaSketch x:Name="Sketch" HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                           Width="820" Margin="0,40,-60,-40" Opacity="0.95" />
+  <UserControl.Styles>
+    <Style Selector="TextBlock.cardtitle">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#4A5578" />
+    </Style>
+    <Style Selector="TextBlock.rowtext">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Foreground" Value="#8A8A96" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </UserControl.Styles>
 
-    <!-- 窄屏时线稿整体压在文字下面，需要一层暗化保证可读性（宽屏时几乎不可见） -->
-    <Border x:Name="Skrim" Background="#0A0A0C" Opacity="0" IsHitTestVisible="False" />
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel x:Name="Root" Margin="20,0,20,26" Spacing="14"
+                MaxWidth="1000" HorizontalAlignment="Stretch">
 
-    <!-- 返回：自绘页头，浮层顶栏已隐藏 -->
-    <Button x:Name="BackButton" Width="40" Height="40" Padding="0"
-            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,12,0,0"
-            Background="Transparent" BorderThickness="0" CornerRadius="20"
-            ToolTip.Tip="返回" Click="OnBackClick">
-      <PathIcon Width="20" Height="20" Data="{DynamicResource PhArrowLeft}"
-                Foreground="#EDEDF2" />
-    </Button>
+      <!-- 海报卡：几乎占满一屏的圆角黑底，内部是标题 + 洪崖洞线稿 -->
+      <Border x:Name="PosterCard" Background="#0A0A0C" CornerRadius="26"
+              ClipToBounds="True" Height="560">
+        <Panel>
+          <!-- 洪崖洞线稿：靠右铺到卡片外，右缘与底部由渐变吃掉 -->
+          <controls:HongyaSketch x:Name="Sketch" HorizontalAlignment="Right"
+                                 VerticalAlignment="Bottom" Width="760" Height="420"
+                                 Margin="0,0,-50,-40" Opacity="0.95" />
 
-    <!-- 左侧内容：标题 + 版本 + 说明，垂直居中偏上 -->
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <Grid RowDefinitions="*,Auto" Margin="0">
-        <StackPanel x:Name="MainBlock" VerticalAlignment="Center" HorizontalAlignment="Left"
-                    Margin="48,0,0,0" MaxWidth="520" Spacing="10">
+          <!-- 窄屏时线稿会垫在文字下面：只在文字区域加暗化，不压暗整张卡 -->
+          <Border x:Name="Skrim" Background="#0A0A0C" Opacity="0" IsHitTestVisible="False"
+                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
-          <Border x:Name="TitleSpacer" Height="0" />
+          <!-- 左侧文字压在深色渐变上，与右侧线稿自然过渡（窄屏时隐藏，否则会盖住整张卡片） -->
+          <Border x:Name="TextScrim" HorizontalAlignment="Left" Width="620">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Color="#0A0A0C" Offset="0" />
+                <GradientStop Color="#0A0A0C" Offset="0.62" />
+                <GradientStop Color="#000A0A0C" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
 
-          <TextBlock x:Name="TitleText" Text="ColorfulVoice"
-                     FontSize="58" FontWeight="Light"
-                     Foreground="#FFFFFF" LetterSpacing="-1"
-                     FontFamily="{StaticResource DefaultFontFamily}" />
+          <StackPanel x:Name="PosterBlock" VerticalAlignment="Center"
+                      HorizontalAlignment="Left" Margin="36,0,36,0"
+                      MaxWidth="540" Spacing="10">
 
-          <TextBlock x:Name="VersionText"
-                     Text="0.1.0 Preview (Hongya)"
-                     FontSize="24" Foreground="#E8E8EE" />
+            <TextBlock x:Name="TitleText" Text="ColorfulVoice"
+                       FontSize="56" FontWeight="Light" LetterSpacing="-1"
+                       Foreground="#FFFFFF" />
 
-          <Border Height="1" Background="#2A2A32" Margin="0,14,0,10" MaxWidth="380"
-                  HorizontalAlignment="Left" />
+            <TextBlock x:Name="VersionText" Text="0.1.0 Preview (Hongya)"
+                       FontSize="23" Foreground="#E8E8EE" />
 
-          <TextBlock Text="歌声合成器" FontSize="15" Foreground="#F2F2F6" />
-          <TextBlock Text="引擎与宿主严格分离：NanoFish 负责合成，ColorfulVoice 只做编辑与播放。"
-                     FontSize="13" Foreground="#9A9AA8" TextWrapping="Wrap" MaxWidth="400" />
+            <Border Height="1" Background="#2A2A32" Margin="0,12,0,8"
+                    MaxWidth="360" HorizontalAlignment="Left" />
 
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-            <Border Background="#1A1A20" CornerRadius="8" Padding="9,4">
-              <TextBlock x:Name="EngineChip" Text="NanoFish" FontSize="11" Foreground="#B9B9C6" />
-            </Border>
-            <Border Background="#1A1A20" CornerRadius="8" Padding="9,4">
-              <TextBlock x:Name="HostChip" Text="Avalonia 12" FontSize="11" Foreground="#B9B9C6" />
-            </Border>
-            <Border Background="#1A1A20" CornerRadius="8" Padding="9,4">
-              <TextBlock x:Name="AudioChip" Text="miniaudio" FontSize="11" Foreground="#B9B9C6" />
-            </Border>
+            <TextBlock Text="歌声合成器" FontSize="15" Foreground="#F2F2F6" />
+            <TextBlock Text="引擎与宿主严格分离：NanoFish 负责合成，ColorfulVoice 只做编辑与播放。"
+                       FontSize="13" Foreground="#9A9AA8" TextWrapping="Wrap" MaxWidth="380" />
+
+            <WrapPanel x:Name="Chips" Orientation="Horizontal" Margin="0,10,0,0">
+              <Border Background="#1A1A20" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
+                <TextBlock x:Name="EngineChip" Text="NanoFish" FontSize="11" Foreground="#B9B9C6" />
+              </Border>
+              <Border Background="#1A1A20" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
+                <TextBlock x:Name="HostChip" Text="Avalonia 12" FontSize="11" Foreground="#B9B9C6" />
+              </Border>
+              <Border Background="#1A1A20" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
+                <TextBlock x:Name="AudioChip" Text="miniaudio" FontSize="11" Foreground="#B9B9C6" />
+              </Border>
+            </WrapPanel>
           </StackPanel>
-        </StackPanel>
+        </Panel>
+      </Border>
 
-        <!-- 底部：格式与数据目录，弱化处理 -->
-        <StackPanel x:Name="FooterBlock" Grid.Row="1" Margin="48,0,48,26" Spacing="6">
-          <TextBlock x:Name="FormatsText"
-                     Text="UST 工程（.ust / .zip）· UTAU 音源（CV / VCV / CVVC）· 导出 16-bit WAV"
-                     FontSize="11" Foreground="#6E6E7C" TextWrapping="Wrap" />
-          <TextBlock x:Name="CreditsText"
-                     Text="Phosphor Icons · Avalonia · TKCode.Arc · SkiaSharp · miniaudio"
-                     FontSize="11" Foreground="#4E4E5A" TextWrapping="Wrap" />
-          <TextBlock x:Name="PathsText" Text="" FontSize="11" Foreground="#4E4E5A"
-                     TextWrapping="Wrap" />
+      <!-- 卡片下方：其余信息 -->
+      <arc:Card Padding="18,14">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="cardtitle" Text="支持的格式" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <PathIcon Width="18" Height="18" Data="{DynamicResource PhFolderSimple}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="rowtext" VerticalAlignment="Center"
+                       Text="UST 工程（单文件 .ust 或 .zip）· UTAU 音源（oto.ini，CV / VCV / CVVC）" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <PathIcon Width="18" Height="18" Data="{DynamicResource PhSpeakerHigh}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="rowtext" VerticalAlignment="Center"
+                       Text="导出 16-bit 单声道 WAV（与试听走同一条渲染路径）" />
+          </Grid>
         </StackPanel>
-      </Grid>
-    </ScrollViewer>
-  </Panel>
+      </arc:Card>
+
+      <arc:Card Padding="18,14">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="cardtitle" Text="开源组件" />
+          <TextBlock Classes="rowtext"
+                     Text="Phosphor Icons (MIT) · Avalonia (MIT) · TKCode.Arc (MIT) · SkiaSharp (MIT) · miniaudio (public domain)" />
+        </StackPanel>
+      </arc:Card>
+
+      <arc:Card Padding="18,14">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="cardtitle" Text="数据目录" />
+          <TextBlock x:Name="PathsText" Classes="rowtext" Text="" />
+          <TextBlock x:Name="ProjectsText" Classes="rowtext" Text="" />
+        </StackPanel>
+      </arc:Card>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

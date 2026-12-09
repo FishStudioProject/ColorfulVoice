@@ -43,7 +43,7 @@ public sealed class HongyaSketch : Control
         {
             var t = layer / (double)(Layers - 1);       // 0 = 最底，1 = 最顶
             // 基线略低于画布底：底部被渐隐吃掉，不会出现一条平直的硬边
-            var baseY = h * (1.06 - t * 0.52);
+            var baseY = h * (0.94 - t * 0.46);
             var scale = 1.0 - t * 0.52;
             var leftMargin = w * (0.10 + t * 0.10);
             var rightLimit = w * (0.99 - t * 0.02);
@@ -87,8 +87,9 @@ public sealed class HongyaSketch : Control
             GradientStops =
             {
                 new GradientStop(Color.FromArgb(0, 10, 10, 12), 0),
-                new GradientStop(Color.FromArgb(90, 10, 10, 12), 0.55),
-                new GradientStop(Color.FromArgb(200, 10, 10, 12), 0.82),
+                new GradientStop(Color.FromArgb(0, 10, 10, 12), 0.55),
+                new GradientStop(Color.FromArgb(120, 10, 10, 12), 0.78),
+                new GradientStop(Color.FromArgb(255, 10, 10, 12), 0.95),
                 new GradientStop(Color.FromArgb(255, 10, 10, 12), 1),
             },
         };
