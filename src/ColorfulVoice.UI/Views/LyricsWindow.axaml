@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  x:Class="ColorfulVoice.Views.LyricsWindow">
   <StackPanel Margin="20" Spacing="10">
@@ -7,8 +8,8 @@
     <TextBox x:Name="LyricsBox" AcceptsReturn="True" TextWrapping="Wrap"
              Watermark="ka ki ku ke ko" />
     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-      <Button Content="取消" Click="OnCancel" Padding="16,6" />
-      <Button Content="填入" Click="OnOk" Padding="16,6" Classes="Accent" />
+      <arc:Button Content="取消" Click="OnCancel" Variant="Ghost" />
+      <arc:Button Content="填入" Click="OnOk" Variant="Primary" />
     </StackPanel>
   </StackPanel>
 </UserControl>

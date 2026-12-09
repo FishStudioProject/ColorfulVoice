@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ColorfulVoice.Views.BankWindow"
         x:CompileBindings="False"
@@ -12,10 +13,10 @@
         <TextBlock x:Name="PhonemeText" Text="" FontSize="12" Foreground="#1F9E8F" TextWrapping="Wrap" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Content="音源库…" Click="OnScanLibraryClick" Padding="12,6" />
-        <Button Content="导入音源文件夹…" Click="OnImportFolderClick" Padding="12,6" />
-        <Button Content="导入 zip…" Click="OnImportZipClick" Padding="12,6" />
-        <Button Content="选择 oto.ini…" Click="OnPickClick" Padding="12,6" />
+        <arc:Button Variant="Secondary" Content="音源库…" Click="OnScanLibraryClick" Padding="12,6" />
+        <arc:Button Variant="Secondary" Content="导入音源文件夹…" Click="OnImportFolderClick" Padding="12,6" />
+        <arc:Button Variant="Secondary" Content="导入 zip…" Click="OnImportZipClick" Padding="12,6" />
+        <arc:Button Variant="Secondary" Content="选择 oto.ini…" Click="OnPickClick" Padding="12,6" />
       </StackPanel>
     </Grid>
 
@@ -54,7 +55,7 @@
     </Grid>
 
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">
-      <Button Content="完成" Click="OnCloseClick" Padding="16,6" />
+      <arc:Button Variant="Secondary" Content="完成" Click="OnCloseClick" Padding="16,6" />
     </StackPanel>
   </Grid>
 </UserControl>

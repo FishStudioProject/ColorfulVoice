@@ -503,6 +503,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine($"[OpenUst] {ex}");
             StatusText.Text = $"加载失败：{ex.Message}";
         }
     }

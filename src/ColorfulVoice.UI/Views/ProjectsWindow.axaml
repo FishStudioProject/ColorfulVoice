@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ColorfulVoice.Views.ProjectsWindow"
         x:CompileBindings="False"
@@ -19,7 +20,7 @@
                 <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#15151C" />
                 <TextBlock Text="{Binding Path}" FontSize="11" Foreground="#8A8A96" />
               </StackPanel>
-              <Button Grid.Column="1" Content="⋯" Padding="10,4" VerticalAlignment="Center">
+              <arc:Button Variant="Secondary" Grid.Column="1" Content="⋯" Padding="10,4" VerticalAlignment="Center">
                 <Button.Flyout>
                   <MenuFlyout>
                     <MenuItem Header="打开" Click="OnOpenItemClick" />
@@ -27,7 +28,7 @@
                     <MenuItem Header="从列表移除" Click="OnRemoveItemClick" />
                   </MenuFlyout>
                 </Button.Flyout>
-              </Button>
+              </arc:Button>
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>

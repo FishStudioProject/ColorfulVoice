@@ -63,7 +63,7 @@ if (sizeIndex >= 0 && sizeIndex + 1 < args.Length)
 }
 var window = new MainWindow { Width = width, Height = height };
 window.Show();
-if (args.Length > 1)
+if (args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal))
 {
     window.OpenUst(args[1]);
 }

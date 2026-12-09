@@ -40,5 +40,17 @@ public partial class HomeView : UserControl
 
     private void OnImportClick(object? sender, RoutedEventArgs e) => ImportProject?.Invoke();
 
-    private void OnVoicebankClick(object? sender, RoutedEventArgs e) => VoicebankRequested?.Invoke();
+    private void OnVoicebankClick(object? sender, RoutedEventArgs e)
+    {
+        DockMenu.IsVisible = false;
+        VoicebankRequested?.Invoke();
+    }
+
+    private void OnMoreToggle(object? sender, RoutedEventArgs e) =>
+        DockMenu.IsVisible = !DockMenu.IsVisible;
+
+    private void OnAboutClick(object? sender, RoutedEventArgs e)
+    {
+        DockMenu.IsVisible = false;
+    }
 }

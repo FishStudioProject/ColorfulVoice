@@ -1,28 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="using:ColorfulVoice.Controls"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              x:Class="ColorfulVoice.Views.HomeView"
              Background="#FFFFFF"
              FontFamily="{StaticResource DefaultFontFamily}">
 
   <UserControl.Styles>
-    <Style Selector="Button.home">
+    <Style Selector="arc|Button.home">
       <Setter Property="Height" Value="76" />
       <Setter Property="Background" Value="#7C8FD8" />
-      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Foreground" Value="#101018" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="26,0" />
       <Setter Property="FontSize" Value="22" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="26,0" />
-    </Style>
-    <Style Selector="Button.home:pointerover">
-      <Setter Property="Background" Value="#93A5E8" />
-    </Style>
-    <Style Selector="Button.home:pressed">
-      <Setter Property="Background" Value="#6A7DC6" />
     </Style>
     <Style Selector="TextBlock.title">
       <Setter Property="Foreground" Value="#15151C" />
@@ -30,107 +24,93 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid>
+  <Grid RowDefinitions="*,Auto">
     <!-- 宽屏：左标题、右按钮 -->
-    <Grid x:Name="WideRoot" ColumnDefinitions="*,Auto" RowDefinitions="*,Auto" Margin="56,44,56,28">
+    <Grid x:Name="WideRoot" Grid.Row="0" ColumnDefinitions="*,Auto" Margin="56,44,56,0">
       <StackPanel VerticalAlignment="Center" Spacing="6">
         <TextBlock x:Name="WideTitle" Classes="title" Text="ColorfulVoice" FontSize="62" FontFamily="{StaticResource DefaultFontFamily}" />
         <TextBlock Text="0.1.0 Preview" FontSize="20" Foreground="#6E6E7A" Margin="6,0,0,0" />
       </StackPanel>
 
       <StackPanel Grid.Column="1" Width="380" Spacing="16" VerticalAlignment="Center">
-        <Button Classes="home Rounded" Click="OnNewClick">
+        <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnNewClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <PathIcon Width="24" Height="24" Data="{DynamicResource PhPlus}" />
             <TextBlock Text="创建新作品" VerticalAlignment="Center" />
           </StackPanel>
-        </Button>
-        <Button Classes="home Rounded" Click="OnContinueClick">
+        </arc:Button>
+        <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnContinueClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <PathIcon Width="24" Height="24" Data="{DynamicResource PhPlay}" />
             <TextBlock Text="继续项目" VerticalAlignment="Center" />
           </StackPanel>
-        </Button>
-        <Button Classes="home Rounded" Click="OnImportClick">
+        </arc:Button>
+        <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnImportClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <PathIcon Width="24" Height="24" Data="{DynamicResource PhDownloadsimple}" />
             <TextBlock Text="导入项目" VerticalAlignment="Center" />
           </StackPanel>
-        </Button>
+        </arc:Button>
       </StackPanel>
-
-      <Border Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Center"
-              Background="#F2F3F7" BorderBrush="#E3E5EE" BorderThickness="1"
-              CornerRadius="28" Padding="26,12" Margin="0,24,0,0">
-        <StackPanel Orientation="Horizontal" Spacing="2">
-          <Button ToolTip.Tip="首页" Width="44" Height="44" CornerRadius="22" Padding="0"
-                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Background="Transparent">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhHouse}" />
-          </Button>
-          <Button ToolTip.Tip="更多" Width="44" Height="44" CornerRadius="22" Padding="0"
-                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Background="Transparent">
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="音源管理…" Click="OnVoicebankClick" />
-              </MenuFlyout>
-            </Button.Flyout>
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhDotsthree}" />
-          </Button>
-        </StackPanel>
-      </Border>
     </Grid>
 
     <!-- 窄屏 / 移动端：标题在上，按钮竖排铺满 -->
-    <Grid x:Name="CompactRoot" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" Margin="28,44,28,20">
+    <Grid x:Name="CompactRoot" Grid.Row="0" IsVisible="False" RowDefinitions="Auto,Auto,*" Margin="28,44,28,0">
       <StackPanel Spacing="4">
         <TextBlock x:Name="CompactTitle" Classes="title" Text="ColorfulVoice" FontSize="48" />
         <TextBlock Text="0.1.0 Preview" FontSize="18" Foreground="#6E6E7A" Margin="4,0,0,0" />
       </StackPanel>
 
       <StackPanel Grid.Row="1" Spacing="16" Margin="0,40,0,0">
-        <Button Classes="home Rounded" Click="OnNewClick">
+        <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnNewClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <PathIcon Width="24" Height="24" Data="{DynamicResource PhPlus}" />
             <TextBlock Text="创建新作品" VerticalAlignment="Center" />
           </StackPanel>
-        </Button>
-        <Button Classes="home Rounded" Click="OnContinueClick">
+        </arc:Button>
+        <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnContinueClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <PathIcon Width="24" Height="24" Data="{DynamicResource PhPlay}" />
             <TextBlock Text="继续项目" VerticalAlignment="Center" />
           </StackPanel>
-        </Button>
-        <Button Classes="home Rounded" Click="OnImportClick">
+        </arc:Button>
+        <arc:Button Classes="home" Variant="Primary" Size="Large" Click="OnImportClick">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <PathIcon Width="24" Height="24" Data="{DynamicResource PhDownloadsimple}" />
             <TextBlock Text="导入项目" VerticalAlignment="Center" />
           </StackPanel>
-        </Button>
+        </arc:Button>
       </StackPanel>
+    </Grid>
 
-      <Border Grid.Row="3" HorizontalAlignment="Center"
-              Background="#F2F3F7" BorderBrush="#E3E5EE" BorderThickness="1"
-              CornerRadius="28" Padding="26,12" Margin="0,24,0,0">
-        <StackPanel Orientation="Horizontal" Spacing="2">
-          <Button ToolTip.Tip="首页" Width="44" Height="44" CornerRadius="22" Padding="0"
-                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Background="Transparent">
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhHouse}" />
-          </Button>
-          <Button ToolTip.Tip="更多" Width="44" Height="44" CornerRadius="22" Padding="0"
-                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Background="Transparent">
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="音源管理…" Click="OnVoicebankClick" />
-              </MenuFlyout>
-            </Button.Flyout>
-            <PathIcon Width="20" Height="20" Data="{DynamicResource PhDotsthree}" />
-          </Button>
+    <!-- 底部导航：点击「…」向上展开菜单 -->
+    <StackPanel Grid.Row="1" x:Name="DockHost" HorizontalAlignment="Center" Spacing="8" Margin="0,16,0,24">
+      <Border x:Name="DockMenu" IsVisible="False"
+              Background="#FFFFFF" BorderBrush="#E3E5EE" BorderThickness="1"
+              CornerRadius="18" Padding="8" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="4" Width="200">
+          <arc:Button Content="音源管理…" Variant="Ghost" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Click="OnVoicebankClick" />
+          <arc:Button Content="关于 ColorfulVoice" Variant="Ghost" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Click="OnAboutClick" />
         </StackPanel>
       </Border>
-    </Grid>
+
+      <Border Background="#F2F3F7" BorderBrush="#E3E5EE" BorderThickness="1"
+              CornerRadius="28" Padding="8,6">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <arc:Button ToolTip.Tip="首页" Variant="Ghost" Size="Small" Width="44" Height="44" Padding="0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <PathIcon Width="20" Height="20" Data="{DynamicResource PhHouse}" />
+          </arc:Button>
+          <arc:Button x:Name="MoreToggle" ToolTip.Tip="更多" Variant="Ghost" Size="Small"
+                      Width="44" Height="44" Padding="0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                      Click="OnMoreToggle">
+            <PathIcon Width="20" Height="20" Data="{DynamicResource PhDotsthree}" />
+          </arc:Button>
+        </StackPanel>
+      </Border>
+    </StackPanel>
   </Grid>
 </UserControl>

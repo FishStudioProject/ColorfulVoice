@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:ColorfulVoice.Controls"
              xmlns:views="using:ColorfulVoice.Views"
@@ -7,6 +8,15 @@
              FontFamily="{StaticResource DefaultFontFamily}">
 
   <UserControl.Styles>
+    <Style Selector="arc|Button.tool">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="19" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="Button.tool">
       <Setter Property="Width" Value="38" />
       <Setter Property="Height" Value="38" />
@@ -49,16 +59,16 @@
 
       <StackPanel x:Name="Toolbar" Grid.Column="1" Orientation="Horizontal" Spacing="2"
                   VerticalAlignment="Center" HorizontalAlignment="Right">
-        <Button x:Name="BackButton" Classes="tool" ToolTip.Tip="返回首页" Click="OnBackClick">
+        <arc:Button x:Name="BackButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="返回首页" Click="OnBackClick">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhHouse}" />
-        </Button>
-        <Button x:Name="PlayButton" Classes="tool" ToolTip.Tip="预览播放" Click="OnPlayClick">
+        </arc:Button>
+        <arc:Button x:Name="PlayButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="预览播放" Click="OnPlayClick">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhPlay}" />
-        </Button>
-        <Button x:Name="SaveButton" Classes="tool" ToolTip.Tip="保存 UST" Click="OnSaveClick">
+        </arc:Button>
+        <arc:Button x:Name="SaveButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="保存 UST" Click="OnSaveClick">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhFloppydisk}" />
-        </Button>
-        <Button x:Name="MoreButton" Classes="tool" ToolTip.Tip="更多">
+        </arc:Button>
+        <arc:Button x:Name="MoreButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="更多">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhDotsthree}" />
           <Button.Flyout>
             <MenuFlyout>
@@ -68,7 +78,7 @@
               <MenuItem Header="保存 UST" Click="OnSaveClick" />
             </MenuFlyout>
           </Button.Flyout>
-        </Button>
+        </arc:Button>
       </StackPanel>
     </Grid>
 
@@ -96,9 +106,9 @@
     <Border x:Name="Overlay" IsVisible="False" Background="#FFFFFF">
       <Grid RowDefinitions="Auto,*">
         <Grid ColumnDefinitions="Auto,*" Margin="16,12,16,8">
-          <Button Classes="tool" ToolTip.Tip="返回" Click="OnOverlayClose">
+          <arc:Button Classes="tool" Variant="Ghost" Size="Small" ToolTip.Tip="返回" Click="OnOverlayClose">
             <PathIcon Width="18" Height="18" Data="{DynamicResource PhHouse}" />
-          </Button>
+          </arc:Button>
           <TextBlock x:Name="OverlayTitle" Grid.Column="1" Margin="10,0,0,0"
                      VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Foreground="#15151C" />
         </Grid>
