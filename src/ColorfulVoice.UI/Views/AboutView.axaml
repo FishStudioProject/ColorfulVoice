@@ -49,7 +49,7 @@
 
           <StackPanel x:Name="PosterBlock" VerticalAlignment="Center"
                       HorizontalAlignment="Left" Margin="36,0,36,0"
-                      MaxWidth="540" Spacing="10">
+                      MaxWidth="540" Spacing="8">
 
             <TextBlock x:Name="TitleText" Text="ColorfulVoice"
                        FontSize="56" FontWeight="Light" LetterSpacing="-1"
@@ -57,30 +57,30 @@
 
             <TextBlock x:Name="VersionText" Text="0.1.0 Preview (Hongya)"
                        FontSize="23" Foreground="#E8E8EE" />
-
-            <Border Height="1" Background="#2A2A32" Margin="0,12,0,8"
-                    MaxWidth="360" HorizontalAlignment="Left" />
-
-            <TextBlock Text="歌声合成器" FontSize="15" Foreground="#F2F2F6" />
-            <TextBlock Text="引擎与宿主严格分离：NanoFish 负责合成，ColorfulVoice 只做编辑与播放。"
-                       FontSize="13" Foreground="#9A9AA8" TextWrapping="Wrap" MaxWidth="380" />
-
-            <WrapPanel x:Name="Chips" Orientation="Horizontal" Margin="0,10,0,0">
-              <Border Background="#1A1A20" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
-                <TextBlock x:Name="EngineChip" Text="NanoFish" FontSize="11" Foreground="#B9B9C6" />
-              </Border>
-              <Border Background="#1A1A20" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
-                <TextBlock x:Name="HostChip" Text="Avalonia 12" FontSize="11" Foreground="#B9B9C6" />
-              </Border>
-              <Border Background="#1A1A20" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
-                <TextBlock x:Name="AudioChip" Text="miniaudio" FontSize="11" Foreground="#B9B9C6" />
-              </Border>
-            </WrapPanel>
           </StackPanel>
         </Panel>
       </Border>
 
       <!-- 卡片下方：其余信息 -->
+      <arc:Card Padding="18,14">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="cardtitle" Text="歌声合成器" />
+          <TextBlock Classes="rowtext"
+                     Text="引擎与宿主严格分离：NanoFish 负责合成，ColorfulVoice 只做编辑与播放。" />
+          <WrapPanel x:Name="Chips" Orientation="Horizontal" Margin="0,2,0,0">
+            <Border Background="#F4F5FA" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
+              <TextBlock x:Name="EngineChip" Text="NanoFish" FontSize="11" Foreground="#4A5578" />
+            </Border>
+            <Border Background="#F4F5FA" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
+              <TextBlock x:Name="HostChip" Text="Avalonia 12" FontSize="11" Foreground="#4A5578" />
+            </Border>
+            <Border Background="#F4F5FA" CornerRadius="8" Padding="9,4" Margin="0,0,8,8">
+              <TextBlock x:Name="AudioChip" Text="miniaudio" FontSize="11" Foreground="#4A5578" />
+            </Border>
+          </WrapPanel>
+        </StackPanel>
+      </arc:Card>
+
       <arc:Card Padding="18,14">
         <StackPanel Spacing="10">
           <TextBlock Classes="cardtitle" Text="支持的格式" />

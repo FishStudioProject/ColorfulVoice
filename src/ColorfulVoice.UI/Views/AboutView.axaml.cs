@@ -78,8 +78,10 @@ public partial class AboutView : UserControl
 
         var narrow = w < 720;
 
-        // 卡片高度：占窗口约 78%，但至少留出下方信息与滚动空间
-        var target = Math.Clamp(h * PosterHeightRatio, PosterMinHeight, PosterMaxHeight);
+        // 卡片高度：宽屏占窗口约 78%；窄屏内容只有标题 + 底部线稿，按比例收一些，
+        // 否则中间会留出大片空白
+        var ratio = narrow ? 0.62 : PosterHeightRatio;
+        var target = Math.Clamp(h * ratio, PosterMinHeight, PosterMaxHeight);
         PosterCard.Height = target;
 
         // 窄屏时线稿在文字下方，用一层半透明暗化保证可读；
