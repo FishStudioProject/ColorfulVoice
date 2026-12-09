@@ -10,8 +10,9 @@ namespace ColorfulVoice.Android;
     Theme = "@style/Theme.AppCompat.Light.NoActionBar",
     MainLauncher = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
-public class MainActivity : AvaloniaMainActivity<App>
+public class MainActivity : AvaloniaMainActivity
 {
+
     static MainActivity()
     {
         global::ColorfulVoice.App.TraceHook = Trace;
