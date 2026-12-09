@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             x:Class="ColorfulVoice.Views.AboutView"
+             Background="#FFFFFF"
+             FontFamily="{StaticResource DefaultFontFamily}">
+
+  <ScrollViewer>
+    <StackPanel Margin="4,0,4,24" Spacing="10" MaxWidth="720" HorizontalAlignment="Stretch">
+
+      <StackPanel Spacing="6" Margin="6,8,0,6">
+        <TextBlock Text="ColorfulVoice" FontSize="30" FontWeight="Light" Foreground="#15151C" />
+        <TextBlock x:Name="VersionText" Text="0.1.0 Preview" FontSize="14" Foreground="#6E6E7A" />
+      </StackPanel>
+
+      <arc:Card Padding="18,14">
+        <StackPanel Spacing="4">
+          <TextBlock Text="歌声合成器" FontSize="15" Foreground="#15151C" />
+          <TextBlock Text="引擎与宿主严格分离：NanoFish 负责合成，ColorfulVoice 只做编辑与播放。"
+                     FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
+        </StackPanel>
+      </arc:Card>
+
+      <arc:Card Padding="18,14">
+        <StackPanel Spacing="12">
+          <TextBlock Text="组成" FontSize="13" FontWeight="SemiBold" Foreground="#4A5578" />
+
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <PathIcon Width="20" Height="20" Data="{DynamicResource PhMusicNotes}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Text="NanoFish" FontSize="14" Foreground="#15151C" />
+              <TextBlock x:Name="EngineText" Text="Rust 引擎（cdylib / C ABI）"
+                         FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <PathIcon Width="20" Height="20" Data="{DynamicResource PhPalette}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Text="ColorfulVoice" FontSize="14" Foreground="#15151C" />
+              <TextBlock x:Name="HostText" Text="Avalonia 12 + TKCode.Arc"
+                         FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <PathIcon Width="20" Height="20" Data="{DynamicResource PhWaveform}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Text="音频" FontSize="14" Foreground="#15151C" />
+              <TextBlock x:Name="AudioText" Text="miniaudio（AAudio / OpenSL）"
+                         FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </arc:Card>
+
+      <arc:Card Padding="18,14">
+        <StackPanel Spacing="10">
+          <TextBlock Text="支持的格式" FontSize="13" FontWeight="SemiBold" Foreground="#4A5578" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <PathIcon Width="20" Height="20" Data="{DynamicResource PhFolderSimple}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="UST 工程（单文件或 zip）· UTAU 音源（oto.ini，CV / VCV / CVVC）"
+                       FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <PathIcon Width="20" Height="20" Data="{DynamicResource PhSpeakerHigh}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="导出 16-bit 单声道 WAV"
+                       FontSize="12" Foreground="#8A8A96" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </arc:Card>
+
+      <arc:Alert Tone="Info" Title="开源组件">
+        <TextBlock TextWrapping="Wrap" FontSize="12"
+                   Text="Phosphor Icons (MIT) · Avalonia (MIT) · TKCode.Arc (MIT) · SkiaSharp (MIT) · miniaudio (public domain)" />
+      </arc:Alert>
+
+      <TextBlock x:Name="PathsText" FontSize="11" Foreground="#A0A4B0"
+                 TextWrapping="Wrap" Margin="6,4,0,0" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
