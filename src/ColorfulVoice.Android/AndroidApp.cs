@@ -17,6 +17,8 @@ public class AndroidApp : AvaloniaAndroidApplication<App>
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) =>
         base.CustomizeAppBuilder(builder)
+            // Android 不会自动扫描 avares 里的字体，必须显式给默认族与回退，否则中文空白
+            .With(AppFonts.Options)
             .UseArc(arc => arc
                 .UseArcControls()
                 .UseArcMobile()

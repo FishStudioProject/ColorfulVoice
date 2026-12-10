@@ -150,6 +150,7 @@ AppBuilder.Configure<App>()
     .UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .WithInterFont()
+    .With(ColorfulVoice.AppFonts.Options)
     .UseArc(arc => arc
         .UseArcControls()
         .UseArcMobile()
@@ -455,6 +456,7 @@ static int BankShot(string[] args)
         .UseSkia()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
         .WithInterFont()
+    .With(ColorfulVoice.AppFonts.Options)
         .SetupWithoutStarting();
 
     var lyrics = new[] { "- か", "a か", "i か", "x 缺失" };
@@ -597,6 +599,7 @@ static int FontTest()
         .UseSkia()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
         .WithInterFont()
+    .With(ColorfulVoice.AppFonts.Options)
         .SetupWithoutStarting();
 
     var gsf = new Avalonia.Media.FontFamily("avares://ColorfulVoice.UI/Assets/Fonts#Google Sans Flex");
@@ -614,5 +617,31 @@ static int FontTest()
     var d = Measure(null);
     var g = Measure(gsf);
     Console.WriteLine($"default width={d:F2}  gsf width={g:F2}  same={Math.Abs(d-g)<0.5}");
-    return ok ? 0 : 1;
+
+    // 中文回退：Google Sans Flex 没有 CJK 字形，必须回退到 Noto Sans SC。
+    // 这是「中文一片空白」的直接判据，光验证拉丁字体能加载抓不住。
+    var cjkOk = true;
+    foreach (var ch in "歌声合成器支持的格式开源组件")
+    {
+        var hit = Avalonia.Media.FontManager.Current.TryMatchCharacter(
+            ch, Avalonia.Media.FontStyle.Normal, Avalonia.Media.FontWeight.Normal,
+            Avalonia.Media.FontStretch.Normal, gsf, System.Globalization.CultureInfo.InvariantCulture,
+            out var matched);
+        if (!hit || matched.GlyphTypeface is null)
+        {
+            Console.WriteLine($"中文 U+{(int)ch:X4} '{ch}' 无字形");
+            cjkOk = false;
+            continue;
+        }
+        var fam = matched.GlyphTypeface.FamilyName;
+        if (fam.Contains("Noto", StringComparison.OrdinalIgnoreCase))
+        {
+            continue;
+        }
+        Console.WriteLine($"中文 U+{(int)ch:X4} '{ch}' 落到 {fam}（期望 Noto Sans SC）");
+        cjkOk = false;
+    }
+    Console.WriteLine(cjkOk ? "中文回退 OK（全部命中 Noto Sans SC）" : "中文回退失败");
+
+    return ok && cjkOk ? 0 : 1;
 }

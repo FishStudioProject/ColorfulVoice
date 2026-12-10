@@ -56,6 +56,8 @@ public class MainActivity : AvaloniaMainActivity
         {
             base.OnCreate(savedInstanceState);
             Trace("OnCreate done");
+            // 字体自检：中文显示不出来时，看日志这一行即可定位
+            Trace(global::ColorfulVoice.AppFonts.Describe());
         }
         catch (Exception ex)
         {

@@ -22,5 +22,6 @@ internal static class Program
                 .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.System)
                     .Accent(TKCode.Arc.ArcAccentPreset.Neutral)))
             .WithInterFont()
+            .With(AppFonts.Options)
             .LogToTrace();
 }
