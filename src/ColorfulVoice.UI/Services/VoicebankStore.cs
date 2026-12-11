@@ -108,7 +108,10 @@ public static class VoicebankStore
         try
         {
             progress?.Invoke("解压中…");
-            ZipFile.ExtractToDirectory(zipPath, temp, overwriteFiles: true);
+            // 不能用 ZipFile.ExtractToDirectory：日文音源包多为 Shift-JIS 文件名
+            // 且未设 UTF-8 标志，.NET 会按 CP437 解出乱码，导致 oto.ini 里的
+            // 波形文件名与磁盘上的对不上，每个音符都"读不到波形"。
+            ZipExtractor.ExtractTo(zipPath, temp);
 
             foreach (var junk in Directory.EnumerateFileSystemEntries(temp, "__MACOSX", SearchOption.AllDirectories).ToList())
             {

@@ -89,6 +89,48 @@ if (args.Contains("--bank-seed"))
     return 0;
 }
 
+if (args.Contains("--zip-encoding-test"))
+{
+    // 日文 UTAU 音源包常见「Shift-JIS 文件名 + 不设 UTF-8 标志」，
+    // .NET 默认按 CP437 解成乱码，导致 oto.ini 里的波形名对不上。
+    var zp = args[Array.IndexOf(args, "--zip-encoding-test") + 1];
+    var outDir = Path.Combine(Path.GetTempPath(), "cv-zipenc-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(outDir);
+    var n = ColorfulVoice.Services.ZipExtractor.ExtractTo(zp, outDir);
+
+    var all = Directory.EnumerateFileSystemEntries(outDir, "*", SearchOption.AllDirectories).ToList();
+    var mojibake = all.Count(p => Path.GetFileName(p).Any(c => c is >= '\u0080' and <= '\u00FF'));
+    var kanaFiles = all.Count(p => Path.GetFileName(p).Any(c => c is >= '\u3040' and <= '\u30FF'));
+
+    // oto.ini 里引用的 wav 是否都真的存在
+    var oto = all.FirstOrDefault(p => p.EndsWith("oto.ini") && p.Contains("単独音"))
+              ?? all.FirstOrDefault(p => p.EndsWith("oto.ini"));
+    var dir = Path.GetDirectoryName(oto)!;
+    var missing = 0;
+    var checkedCount = 0;
+    foreach (var line in File.ReadAllLines(oto, System.Text.Encoding.GetEncoding(932)))
+    {
+        var eq = line.IndexOf('=');
+        if (eq <= 0) continue;
+        var wav = line[..eq].Trim();
+        if (!wav.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) continue;
+        checkedCount++;
+        if (!File.Exists(Path.Combine(dir, wav.Replace('\\', '/')))) missing++;
+    }
+
+    Console.WriteLine($"解压 {n} 项 · 乱码名 {mojibake} · 含假名 {kanaFiles}");
+    foreach (var sample in all.Where(p => p.EndsWith(".wav")).Take(3))
+    {
+        Console.WriteLine($"  样例: {Path.GetFileName(sample)}");
+    }
+    Console.WriteLine($"oto 引用 {checkedCount} 个 wav，缺失 {missing}");
+    Directory.Delete(outDir, true);
+
+    var ok = mojibake == 0 && kanaFiles > 0 && missing == 0;
+    Console.WriteLine(ok ? "ZIP 文件名编码自检通过" : "ZIP 文件名编码自检失败");
+    return ok ? 0 : 1;
+}
+
 if (args.Contains("--bank-store-test"))
 {
     var dir = Path.Combine(Path.GetTempPath(), "cv-bank-test-" + Guid.NewGuid().ToString("N")[..8]);
