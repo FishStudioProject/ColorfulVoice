@@ -63,9 +63,9 @@ public static class AppFonts
                 Sans, CultureInfo.InvariantCulture, out var matched);
             var matchedName = hitOk ? matched.GlyphTypeface?.FamilyName ?? "(null)" : "(none)";
 
-            return $"fonts: sans={(hasSans ? sans.FamilyName : "MISS")} " +
-                   $"cjk={(hasCjk ? cjk.FamilyName : "MISS")} " +
-                   $"fallback('歌')={matchedName}";
+            var sansName = hasSans ? sans?.FamilyName ?? "(null)" : "MISS";
+            var cjkName = hasCjk ? cjk?.FamilyName ?? "(null)" : "MISS";
+            return $"fonts: sans={sansName} cjk={cjkName} fallback('歌')={matchedName}";
         }
         catch (Exception ex)
         {

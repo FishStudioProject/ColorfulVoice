@@ -604,7 +604,7 @@ static int FontTest()
 
     var gsf = new Avalonia.Media.FontFamily("avares://ColorfulVoice.UI/Assets/Fonts#Google Sans Flex");
     var ok = Avalonia.Media.FontManager.Current.TryGetGlyphTypeface(new Avalonia.Media.Typeface(gsf), out var glyph);
-    Console.WriteLine($"embedded: {(ok ? glyph.FamilyName : "NOT FOUND")}");
+    Console.WriteLine($"embedded: {(ok ? glyph?.FamilyName ?? "(null)" : "NOT FOUND")}");
 
     // 比较默认字体与 GSF 的排版宽度，判断是否真的生效
     double Measure(Avalonia.Media.FontFamily? family)
