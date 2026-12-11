@@ -598,7 +598,7 @@ public partial class MainView : UserControl
             var info = NanoFish.Interop.NanoFish.LastRenderWarnings;
             await Services.FileStaging.WriteBackAsync(file, temp);
             StatusText.Text = peak < 0.001f
-                ? $"已导出 {file.Name}（静音，请检查音源）· {info}"
+                ? $"已导出 {file.Name}（静音）· {info}"
                 : $"已导出 {file.Name} · {seconds:F1}s · peak {peak:0.00} · {info}";
         }
         catch (Exception ex)
@@ -684,7 +684,10 @@ public partial class MainView : UserControl
 
             if (peak < 0.001f)
             {
-                StatusText.Text = "没有声音：请检查音源是否完整";
+                // 静音时把引擎警告原样显示出来——不然只能靠猜是别名还是波形的问题
+                StatusText.Text = string.IsNullOrWhiteSpace(info)
+                    ? "没有声音：音源里没有可用的采样"
+                    : $"没有声音：{info}";
             }
             else
             {
