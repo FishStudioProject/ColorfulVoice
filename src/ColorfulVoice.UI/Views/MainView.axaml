@@ -71,9 +71,6 @@
         <arc:Button x:Name="BackButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="返回首页" Click="OnBackClick">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhHouse}" />
         </arc:Button>
-        <arc:Button x:Name="PlayButton" Variant="Ghost" Size="Small" Classes="tool" ToolTip.Tip="预览播放" Click="OnPlayClick">
-          <PathIcon Width="18" Height="18" Data="{DynamicResource PhPlay}" />
-        </arc:Button>
         <arc:Button x:Name="SaveProjectButton" Variant="Ghost" Size="Small" Classes="tool"
                     ToolTip.Tip="保存工程（.cvproj，保留音源/力度/颤音/音高曲线）" Click="OnSaveProjectClick">
           <PathIcon Width="18" Height="18" Data="{DynamicResource PhFloppyDisk}" />
@@ -91,9 +88,9 @@
               <MenuItem Header="打开工程…" Click="OnOpenProjectClick" />
               <Separator />
               <MenuItem Header="音源管理…" Click="OnBankClick" />
-              <MenuItem Header="歌词（うた）…" Click="OnLyricsClick" />
+              <MenuItem Header="填写歌词…" Click="OnLyricsClick" />
               <MenuItem Header="呼吸音（br）" ToggleType="CheckBox" Click="OnBreathToggle" />
-              <MenuItem Header="导出 UST（兼容 UTAU）" Click="OnSaveClick" />
+              <MenuItem Header="导出 UST" Click="OnSaveClick" />
               <MenuItem Header="导出 WAV…" Click="OnExportWavClick" />
             </MenuFlyout>
           </Button.Flyout>
@@ -102,14 +99,9 @@
     </Grid>
 
     <Grid Grid.Row="1" RowDefinitions="Auto,*">
-      <!-- 工具条：视图 / 工具 / 吸附 / 缩放（同 OpenUtau 的编辑条） -->
+      <!-- 工具条：视图 / 工具 / 吸附 / 缩放 -->
       <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <arc:Button x:Name="RollTab" Variant="Primary" Size="Small" Content="钢琴卷帘" Click="OnViewRollClick" />
-          <arc:Button x:Name="WaveTab" Variant="Ghost" Size="Small" Content="波形" Click="OnViewWaveClick" />
-
-          <Border Width="1" Background="#E4E6EF" Margin="6,6" />
-
           <arc:Button x:Name="PenTool" Variant="Ghost" Size="Small" Classes="tool active"
                       ToolTip.Tip="画笔：在空白处拖动画音符" Click="OnPenToolClick">
             <PathIcon Width="16" Height="16" Data="{DynamicResource PhPencilSimple}" />
@@ -170,16 +162,15 @@
               BorderBrush="#E4E6EF" BorderThickness="1">
         <Panel>
           <controls:PianoRoll x:Name="Roll" />
-          <controls:WaveformView x:Name="Waveform" IsVisible="False" />
         </Panel>
       </Border>
     </Grid>
 
 
-    <!-- 底部控制条：うた入口 / 播放控制 / 位置与状态（同 OpenUtau 的播放条） -->
+    <!-- 底部控制条：歌词入口 / 播放控制 / 位置与状态 -->
     <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,10,0,0">
       <arc:Button x:Name="LyricsButton" Variant="Secondary" Size="Small"
-                  Content="うた" ToolTip.Tip="输入歌词（按顺序填到音符上）"
+                  Content="歌词" ToolTip.Tip="按顺序把歌词填到音符上"
                   Click="OnLyricsClick" VerticalAlignment="Center" />
 
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0"

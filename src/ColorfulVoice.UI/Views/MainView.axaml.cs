@@ -11,7 +11,6 @@ namespace ColorfulVoice.Views;
 
 public partial class MainView : UserControl
 {
-    private AudioBuffer? _buffer;
     private AudioBuffer? _rendered;
     private AudioPlayback? _player;
     private readonly Avalonia.Threading.DispatcherTimer _playTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
@@ -48,8 +47,7 @@ public partial class MainView : UserControl
         BuildDemoNotes();
         Roll.Notes = _notes;
         Roll.NoteDoubleClicked += OnNoteDoubleClicked;
-        Roll.NoteCreated += note =>
-            StatusText.Text = $"新建音符 {note.Lyric} · {note.LengthTicks} tick · 音高 {note.NoteNum}";
+        Roll.NoteCreated += _ => StatusText.Text = string.Empty;
         Roll.NotesChanged += () =>
         {
             InvalidateRender();
@@ -59,7 +57,7 @@ public partial class MainView : UserControl
         UpdateHeaderInfo();
         AttachedToVisualTree += (_, _) => Roll.FitToNotes();
 
-        LoadEngineDemo();
+        CheckEngine();
 
         SizeChanged += (_, _) => UpdateResponsiveChrome();
 
@@ -67,9 +65,6 @@ public partial class MainView : UserControl
 
         DetachedFromVisualTree += (_, _) =>
         {
-            _buffer?.Dispose();
-            _buffer = null;
-            Waveform.Buffer = null;
         };
     }
 
@@ -167,7 +162,7 @@ public partial class MainView : UserControl
         _dirty = false;
         Roll.Notes = _notes;
         UpdateHeaderInfo();
-        StatusText.Text = "在卷帘空白处拖拽即可画音符";
+        StatusText.Text = string.Empty;
         ShowEditor();
     }
 
@@ -393,7 +388,7 @@ public partial class MainView : UserControl
             UstWriter.Save(temp, (float)Roll.Tempo, notes);
             await Services.FileStaging.WriteBackAsync(file, temp);
             UpdateHeaderInfo();
-            StatusText.Text = $"已保存 {file.Name} · {notes.Count} 个音符";
+            StatusText.Text = $"已保存 {file.Name}";
         }
         catch (Exception ex)
         {
@@ -409,7 +404,7 @@ public partial class MainView : UserControl
             if (_projectPath is not null)
             {
                 WriteProject(_projectPath);
-                StatusText.Text = $"已保存 {System.IO.Path.GetFileName(_projectPath)} · {_notes.Count} 个音符";
+                StatusText.Text = $"已保存 {System.IO.Path.GetFileName(_projectPath)}";
                 return;
             }
 
@@ -432,7 +427,7 @@ public partial class MainView : UserControl
             WriteProject(path);
             _projectPath = path;
             RecentProjects.Add(path);
-            StatusText.Text = $"已保存 {System.IO.Path.GetFileName(path)} · {_notes.Count} 个音符";
+            StatusText.Text = $"已保存 {System.IO.Path.GetFileName(path)}";
         }
         catch (Exception ex)
         {
@@ -511,7 +506,7 @@ public partial class MainView : UserControl
                 : fromLibrary
                     ? $" · 工程原音源缺失，已用音源库：{System.IO.Path.GetFileName(_voiceDir)}"
                     : $" · 音源：{System.IO.Path.GetFileName(_voiceDir)}";
-            StatusText.Text = $"已打开工程 {project.Title} · {notes.Count} 个音符{bankNote}";
+            StatusText.Text = $"已打开 {project.Title}{bankNote}";
         }
         catch (Exception ex)
         {
@@ -689,13 +684,11 @@ public partial class MainView : UserControl
 
             if (peak < 0.001f)
             {
-                StatusText.Text = $"渲染结果是静音（peak={peak:0.000}，{_rendered.Length:N0} 帧）· {info}";
+                StatusText.Text = "没有声音：请检查音源是否完整";
             }
             else
             {
-                StatusText.Text = _player.IsNullBackend
-                    ? $"有声但无音频设备（peak={peak:0.00}，{_rendered.Length:N0} 帧）· {info}"
-                    : $"试听中 · {_rendered.Length / (double)AudioPlayback.SampleRate:F1}s · {info}";
+                StatusText.Text = _player.IsNullBackend ? "没有可用的音频设备" : string.Empty;
             }
         }
         catch (Exception ex)
@@ -822,7 +815,7 @@ public partial class MainView : UserControl
             if (await ShowOverlayAsync(dialog, "音符属性"))
             {
                 Roll.InvalidateVisual();
-                StatusText.Text = $"音符 #{note.Id} 已更新（{note.Lyric} · {note.NoteNum} · {note.LengthTicks} tick · vel {note.Velocity}）";
+                StatusText.Text = string.Empty;
             }
         }
         catch (Exception ex)
@@ -921,22 +914,6 @@ public partial class MainView : UserControl
     private void OnZoomOutClick(object? sender, RoutedEventArgs e) => Roll.ZoomBy(1 / 1.4);
 
     private void OnZoomFitClick(object? sender, RoutedEventArgs e) => Roll.FitToNotes();
-
-    private void OnViewRollClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        Roll.IsVisible = true;
-        Waveform.IsVisible = false;
-        RollTab.Variant = TKCode.Arc.ButtonVariant.Primary;
-        WaveTab.Variant = TKCode.Arc.ButtonVariant.Ghost;
-    }
-
-    private void OnViewWaveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        Roll.IsVisible = false;
-        Waveform.IsVisible = true;
-        RollTab.Variant = TKCode.Arc.ButtonVariant.Ghost;
-        WaveTab.Variant = TKCode.Arc.ButtonVariant.Primary;
-    }
 
     private void OnBreathToggle(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -1039,11 +1016,8 @@ public partial class MainView : UserControl
             _rendered = null;
             Roll.FitToNotes();
             UpdateHeaderInfo();
-            StatusText.Text = _otoPath is null
-                ? $"已加载 {doc.Notes.Count} 个音符 · 未找到 oto.ini，去「更多 → 音源管理」安装音源"
-                : usedLibraryBank
-                    ? $"已加载 {doc.Notes.Count} 个音符 · 使用音源库：{System.IO.Path.GetFileName(_voiceDir)}"
-                    : $"已加载 {doc.Notes.Count} 个音符 · 空白处拖动即可画音符";
+            // 只在确实缺音源时提示，正常加载不刷状态栏
+            StatusText.Text = _otoPath is null ? "未找到音源，去「更多 → 音源管理」安装" : string.Empty;
             RecentProjects.Add(path);
             ShowEditor();
         }
@@ -1054,19 +1028,13 @@ public partial class MainView : UserControl
         }
     }
 
-    private void LoadEngineDemo()
+    /// <summary>启动时确认引擎库能加载；失败就把原因写在状态栏。</summary>
+    private void CheckEngine()
     {
         try
         {
-            // 宿主只持有 dispose 权；样本数据始终留在 Rust 分配的堆上。
-            _buffer = NanoFish.Interop.NanoFish.GenerateSine(440f, 48_000, 1_200);
-            Waveform.Buffer = _buffer;
-            Waveform.VisibleSamples = 960;
-
             UpdateHeaderInfo();
-            StatusText.Text =
-                "拖动空白处画音符 · 拖音符移动 · 拖右边缘改时值 · 双指/滚轮缩放 · " +
-                $"波形 {_buffer.Length:N0} 帧 @ {_buffer.SampleRate} Hz（零拷贝映射，RMS {_buffer.Rms():F4}）";
+            StatusText.Text = string.Empty;
         }
         catch (NanoFishException ex)
         {
