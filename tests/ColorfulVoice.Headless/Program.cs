@@ -105,8 +105,37 @@ if (args.Contains("--bank-store-test"))
     ColorfulVoice.Services.VoicebankStore.Remove(bank.Id);
     var gone = ColorfulVoice.Services.VoicebankStore.Get(bank.Id) is null && !Directory.Exists(bank.Directory);
     Directory.Delete(dir, true);
-    Console.WriteLine(gone ? "音源库自检通过" : "音源库自检失败");
-    return gone && bank.AliasCount == 2 && missing == 1 ? 0 : 1;
+
+    // 一个 ZIP 里多个音源时，必须挑别名最多的那个。
+    // 真实案例：TETO 包内同时有「単独音」（319 条，能唱歌）与
+    // 「エクストラ」（39 条，只有 xか / a息 这类特殊音）。
+    // 早先按路径深度取第一个，深度相同时看枚举顺序，选中エクストラ就会整首找不到别名。
+    var multi = Path.Combine(Path.GetTempPath(), "cv-bank-multi-" + Guid.NewGuid().ToString("N")[..8]);
+    var extra = Path.Combine(multi, "bank", "エクストラ");
+    var main = Path.Combine(multi, "bank", "単独音");
+    Directory.CreateDirectory(extra);
+    Directory.CreateDirectory(main);
+    File.WriteAllText(Path.Combine(extra, "oto.ini"), "x.wav=xか,0,0,0,0,10\n");
+    var mainOto = new System.Text.StringBuilder();
+    foreach (var l in new[] { "a", "i", "u", "e", "o", "shi", "n" })
+    {
+        mainOto.Append($"{l}.wav={l},0,0,0,0,10\n");
+    }
+    File.WriteAllText(Path.Combine(main, "oto.ini"), mainOto.ToString());
+
+    var otoCandidates = Directory
+        .EnumerateFiles(multi, "oto.ini", SearchOption.AllDirectories)
+        .Select(p => (Path: p, Aliases: ColorfulVoice.Services.VoicebankStore.CountAliases(p)))
+        .OrderByDescending(c => c.Aliases)
+        .ToList();
+    var pickedIsMain = otoCandidates[0].Path.Contains("単独音");
+    Console.WriteLine($"多音源选择: {otoCandidates.Count} 个候选, 选中={Path.GetFileName(Path.GetDirectoryName(otoCandidates[0].Path))} " +
+                      $"别名={otoCandidates[0].Aliases} 正确={pickedIsMain}");
+    Directory.Delete(multi, true);
+
+    var ok = gone && bank.AliasCount == 2 && missing == 1 && pickedIsMain;
+    Console.WriteLine(ok ? "音源库自检通过" : "音源库自检失败");
+    return ok ? 0 : 1;
 }
 
 if (args.Contains("--bank-window"))

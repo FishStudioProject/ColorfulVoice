@@ -115,13 +115,28 @@ public static class VoicebankStore
                 Directory.Delete(junk, true);
             }
 
-            var oto = Directory.EnumerateFiles(temp, "oto.ini", SearchOption.AllDirectories)
-                .OrderBy(p => p.Count(c => c == Path.DirectorySeparatorChar))
-                .FirstOrDefault()
-                ?? throw new InvalidOperationException("压缩包里没有 oto.ini");
+            // 一个包里常含多个音源：TETO 就同时有「単独音」（319 条别名，能唱整首歌）
+            // 和「エクストラ」（39 条，只有 xか / a息 这类特殊音）。
+            // 早先按路径深度排序取第一个，深度相同时完全看文件系统枚举顺序，
+            // 一旦选中エクストラ，所有普通歌词都会「找不到别名」。
+            // 改为挑别名最多的那个——那才是能正常唱歌的主音源。
+            var candidates = Directory
+                .EnumerateFiles(temp, "oto.ini", SearchOption.AllDirectories)
+                .Select(p => (Path: p, Aliases: CountAliases(p)))
+                .Where(c => c.Aliases > 0)
+                .OrderByDescending(c => c.Aliases)
+                .ToList();
 
-            var source = Path.GetDirectoryName(oto)!;
-            progress?.Invoke("安装中…");
+            if (candidates.Count == 0)
+            {
+                throw new InvalidOperationException("压缩包里没有可用的 oto.ini");
+            }
+
+            var picked = candidates[0];
+            var source = Path.GetDirectoryName(picked.Path)!;
+            progress?.Invoke(candidates.Count > 1
+                ? $"安装中…（包内 {candidates.Count} 个音源，选别名最多的：{Path.GetFileName(source)}，{picked.Aliases} 条）"
+                : "安装中…");
             var bank = InstallDirectory(source, zip.Name);
             return bank;
         }
@@ -156,18 +171,82 @@ public static class VoicebankStore
             InstalledAt = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm"),
         };
 
+        // 同名音源重装：把旧目录也删掉。
+        // 只从索引里移除会留下孤儿目录，用户重装后磁盘翻倍却看不到变化。
+        var previous = Load()
+            .Where(b => string.Equals(b.Name, bank.Name, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        foreach (var old in previous)
+        {
+            if (!string.Equals(old.Directory, target, StringComparison.Ordinal)
+                && Directory.Exists(old.Directory))
+            {
+                try
+                {
+                    Directory.Delete(old.Directory, recursive: true);
+                }
+                catch
+                {
+                    // 目录被占用时保留，不影响新音源
+                }
+            }
+        }
+
         var banks = Load().Where(b => !string.Equals(b.Name, bank.Name, StringComparison.OrdinalIgnoreCase)).ToList();
         banks.Insert(0, bank);
         Save(banks);
         return bank;
     }
 
+    /// <summary>
+    /// 数 oto.ini 里的别名行。
+    /// 注意编码：UTAU 音源绝大多数是 Shift-JIS，用 UTF-8 读会抛异常，
+    /// 早先的 catch 一律返回 0，导致多音源包里所有候选都被判成"空"。
+    /// 这里按字节数 '=' 来算，与编码无关，Shift-JIS 的尾字节也不会误判
+    /// （'=' 是 0x3D，不在 Shift-JIS 双字节范围 0x40-0xFC 的首字节里）。
+    /// </summary>
     public static int CountAliases(string otoPath)
     {
         try
         {
-            return File.ReadAllLines(otoPath)
-                .Count(line => line.Contains('=') && !line.TrimStart().StartsWith("#", StringComparison.Ordinal));
+            var bytes = File.ReadAllBytes(otoPath);
+            var count = 0;
+            var atLineStart = true;
+            var hasEquals = false;
+            foreach (var b in bytes)
+            {
+                if (b == (byte)'\n')
+                {
+                    if (hasEquals && !atLineStart)
+                    {
+                        count++;
+                    }
+                    atLineStart = true;
+                    hasEquals = false;
+                    continue;
+                }
+                if (b == (byte)' ' || b == (byte)'\t' || b == (byte)'\r')
+                {
+                    continue;
+                }
+                if (atLineStart && b == (byte)'#')
+                {
+                    // 注释行：跳到行尾
+                    atLineStart = false;
+                    hasEquals = false;
+                    continue;
+                }
+                atLineStart = false;
+                if (b == (byte)'=' && !hasEquals)
+                {
+                    hasEquals = true;
+                }
+            }
+            if (hasEquals && !atLineStart)
+            {
+                count++;
+            }
+            return count;
         }
         catch
         {
