@@ -23,7 +23,7 @@
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
       <StackPanel Spacing="4">
         <TextBlock Text="音源库" FontSize="20" FontWeight="SemiBold" Foreground="#15151C" />
-        <TextBlock x:Name="SummaryText" Text="把音源文件夹压缩成 zip 后安装（同 OpenUtau Mobile）"
+        <TextBlock x:Name="SummaryText" Text="把音源文件夹压缩成 zip 后安装"
                    FontSize="12" Foreground="#6E6E7A" TextWrapping="Wrap" />
       </StackPanel>
       <arc:Button Grid.Column="1" Variant="Primary" Click="OnInstallZipClick" VerticalAlignment="Center">

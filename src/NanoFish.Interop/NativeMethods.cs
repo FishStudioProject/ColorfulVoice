@@ -47,6 +47,13 @@ internal static class NativeMethods
     [DllImport(Lib, EntryPoint = "nanofish_set_breath_alias", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int nanofish_set_breath_alias(IntPtr alias);
 
+    /// <summary>渲染进度回调：(已处理音符数, 总音符数)。</summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    internal delegate void NfProgressCallback(UIntPtr done, UIntPtr total);
+
+    [DllImport(Lib, EntryPoint = "nanofish_set_progress_callback", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int nanofish_set_progress_callback(IntPtr cb);
+
     [DllImport(Lib, EntryPoint = "nanofish_load_ust", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int nanofish_load_ust(
         [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out NfUstDataNative data);

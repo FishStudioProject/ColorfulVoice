@@ -62,6 +62,38 @@ public static class NanoFish
     }
 
     /// <summary>引擎版本号，例如 <c>0.1.0</c>。</summary>
+    /// <summary>进度回调（C# 侧），参数为 (已处理, 总数)。</summary>
+    public static Action<int, int>? ProgressHandler { get; set; }
+
+    // 委托必须保持引用，否则 GC 回收后引擎回调会踩空
+    private static NativeMethods.NfProgressCallback? _progressDelegate;
+
+    /// <summary>注册渲染进度回调；传 null 取消。</summary>
+    public static void SetProgressHandler(Action<int, int>? handler)
+    {
+        ProgressHandler = handler;
+        if (handler is null)
+        {
+            _progressDelegate = null;
+            NativeMethods.nanofish_set_progress_callback(IntPtr.Zero);
+            return;
+        }
+
+        _progressDelegate = (done, total) =>
+        {
+            try
+            {
+                ProgressHandler?.Invoke((int)done, (int)total);
+            }
+            catch
+            {
+                // 回调里抛异常会跨过 FFI 边界，绝不能传出去
+            }
+        };
+        NativeMethods.nanofish_set_progress_callback(
+            Marshal.GetFunctionPointerForDelegate(_progressDelegate));
+    }
+
     /// <summary>设置呼吸音别名（null 关闭）。</summary>
     public static void SetBreathAlias(string? alias)
     {

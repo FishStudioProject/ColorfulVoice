@@ -9,7 +9,7 @@ using ColorfulVoice.Services;
 
 namespace ColorfulVoice.Views;
 
-/// <summary>音源库：ZIP 安装 + 列表选择（对齐 OpenUtau Mobile 的流程）。</summary>
+/// <summary>音源库：ZIP 安装 + 列表选择。</summary>
 public partial class BankWindow : UserControl
 {
     public sealed record BankRow(string Id, string Title, string Meta);
@@ -62,7 +62,7 @@ public partial class BankWindow : UserControl
             DetailText.Text = "";
         }
         SummaryText.Text = rows.Count == 0
-            ? "把音源文件夹压缩成 zip 后安装（同 OpenUtau Mobile）"
+            ? "把音源文件夹压缩成 zip 后安装"
             : $"已安装 {rows.Count} 个音源";
     }
 

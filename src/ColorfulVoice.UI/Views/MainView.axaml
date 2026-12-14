@@ -188,11 +188,18 @@
         </arc:Button>
       </StackPanel>
 
-      <TextBlock x:Name="StatusText" Grid.Column="2" Margin="12,0,0,0"
-                 VerticalAlignment="Center"
-                 FontSize="12" Foreground="#8A8F9E"
-                 TextTrimming="CharacterEllipsis"
-                 Text="正在调用 NanoFish…" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                  VerticalAlignment="Center" Margin="12,0,0,0">
+        <TextBlock x:Name="StatusText"
+                   VerticalAlignment="Center"
+                   FontSize="12" Foreground="#8A8F9E"
+                   TextTrimming="CharacterEllipsis"
+                   Text="正在调用 NanoFish…" />
+        <!-- 渲染进度：渲染在后台线程进行，这里显示百分比 -->
+        <ProgressBar x:Name="RenderProgress" Width="90" Height="4"
+                     Minimum="0" Maximum="1" Value="0"
+                     IsVisible="False" VerticalAlignment="Center" />
+      </StackPanel>
 
       <TextBlock x:Name="PositionText" Grid.Column="3" Margin="8,0,0,0"
                  VerticalAlignment="Center"

@@ -11,12 +11,12 @@ namespace ColorfulVoice.Controls;
 /// <summary>
 /// Skia 自绘钢琴卷帘（Phase 2.2）。
 ///
-/// 工具：画笔绘制 / 选择框选 / 橡皮擦除（同 OpenUtau 的工具条）。
+/// 工具：画笔绘制 / 选择框选 / 橡皮擦除。
 ///
 /// 交互对齐 PaintVoice：
 /// * 空白处按下拖拽 = 直接画出音符并拖出时值；
 /// * 拖音符本体 = 移动（吸附 1/4 拍与半音）；
-/// * 拖右边缘 = 改时值；
+/// * 拖右边缘 / 从右半部分向左拖 = 改时值（向左即删除时值，最短一格）；
 /// * 双指捏合 = 缩放，双指拖动 = 平移；滚轮纵向滚动，Ctrl+滚轮横向缩放。
 ///
 /// 实现要点：完全不使用 ItemsControl，所有可见元素在一次
@@ -71,7 +71,7 @@ public sealed class PianoRoll : Control
 
     private enum DragMode { None, Move, Resize, Create, Pinch, BoxSelect, PitchPoint, Erase }
 
-    /// <summary>编辑工具（同 OpenUtau 的工具切换）。</summary>
+    /// <summary>编辑工具（画笔 / 选择 / 橡皮）。</summary>
     public enum EditTool { Select, Pen, Eraser }
 
     private EditTool _tool = EditTool.Pen;
@@ -83,12 +83,19 @@ public sealed class PianoRoll : Control
         set
         {
             _tool = value;
-            Cursor = new Cursor(value switch
+            try
             {
-                EditTool.Pen => StandardCursorType.Cross,
-                EditTool.Eraser => StandardCursorType.Hand,
-                _ => StandardCursorType.Arrow,
-            });
+                Cursor = new Cursor(value switch
+                {
+                    EditTool.Pen => StandardCursorType.Cross,
+                    EditTool.Eraser => StandardCursorType.Hand,
+                    _ => StandardCursorType.Arrow,
+                });
+            }
+            catch
+            {
+                // 无头环境没有光标工厂，测试里直接忽略
+            }
             InvalidateVisual();
         }
     }
@@ -519,6 +526,17 @@ public sealed class PianoRoll : Control
             }
         }
         var p = e.GetPosition(this);
+
+        // 主指针（第一根手指 / 鼠标）按下时清掉所有残留的旧指针。
+        // 系统可能在 OnPointerReleased 之前就收回指针（来电、分屏、手势被系统截走），
+        // 残留条目会让后续的单指拖动被误判成「双指捏合」，
+        // 结果绘制 / 移动 / 擦除全都变成平移卷帘。
+        if (e.Pointer.IsPrimary)
+        {
+            _pointers.Clear();
+            _mode = DragMode.None;
+        }
+
         _pointers[e.Pointer.Id] = p;
 
         if (_pointers.Count == 2)
@@ -703,12 +721,91 @@ public sealed class PianoRoll : Control
         {
             _created.LengthTicks = _layout.SnapTicks;
         }
+        ResolveOverlaps();
         _selection.Clear();
         _selection.Add(_created);
         Selected = _created;
         NoteCreated?.Invoke(_created);
         InvalidateVisual();
         return _created;
+    }
+
+    /// <summary>测试辅助：模拟一次「按下—拖动—松开」移动音符。</summary>
+    public void SimulateDragNote(double fromX, double fromY, double toX, double toY)
+    {
+        var (hit, _) = _layout.HitTest(Notes, fromX, fromY);
+        if (hit is null)
+        {
+            return;
+        }
+        _dragNote = hit;
+        _mode = DragMode.Move;
+        _dragOrigin = new Point(fromX, fromY);
+        _dragOriginals.Clear();
+        _dragOriginals.Add((hit, hit.StartTick, hit.NoteNum));
+        PushUndo();
+
+        var p = new Point(toX, toY);
+        var deltaTicks = (long)((p.X - _dragOrigin.X) / _layout.PixelsPerTick);
+        var deltaNote = _layout.YToNote(p.Y) - _layout.YToNote(_dragOrigin.Y);
+        foreach (var (note, start, num) in _dragOriginals)
+        {
+            note.StartTick = Math.Max(0, _layout.Snap(start + deltaTicks));
+            note.NoteNum = Math.Clamp(num + deltaNote, 0, 127);
+        }
+        ResolveOverlaps();
+        _mode = DragMode.None;
+        _dragNote = null;
+        _dragOriginals.Clear();
+        InvalidateVisual();
+        NotesChanged?.Invoke();
+    }
+
+    /// <summary>测试辅助：模拟从音符右半部分向左拖动（应缩短时值而不是移动音符）。</summary>
+    public void SimulateDragLeftFromBody(double fromX, double fromY, double toX, double toY)
+    {
+        var (hit, _) = _layout.HitTest(Notes, fromX, fromY);
+        if (hit is null)
+        {
+            return;
+        }
+        var beforeStart = hit.StartTick;
+        _dragNote = hit;
+        _mode = DragMode.Move;
+        _dragOrigin = new Point(fromX, fromY);
+        _dragOriginals.Clear();
+        _dragOriginals.Add((hit, hit.StartTick, hit.NoteNum));
+        PushUndo();
+
+        // 与 OnPointerMoved 的 Move 分支同一套判断：向左且起点在右半部分 → 转 Resize
+        var p = new Point(toX, toY);
+        if (p.X < _dragOrigin.X)
+        {
+            var centerX = (_layout.TickToX(hit.StartTick) + _layout.TickToX(hit.EndTick)) / 2;
+            if (_dragOrigin.X >= centerX)
+            {
+                _mode = DragMode.Resize;
+                hit.LengthTicks = Math.Max(
+                    _layout.SnapTicks, _layout.Snap(_layout.XToTick(p.X)) - hit.StartTick);
+            }
+        }
+        ResolveOverlaps();
+        _mode = DragMode.None;
+        _dragNote = null;
+        _dragOriginals.Clear();
+        InvalidateVisual();
+        NotesChanged?.Invoke();
+    }
+
+    /// <summary>测试辅助：模拟橡皮擦在指定坐标擦除。</summary>
+    public void SimulateEraseAt(double x, double y)
+    {
+        _mode = DragMode.Erase;
+        EraseAt(new Point(x, y));
+        ResolveOverlaps();
+        _mode = DragMode.None;
+        InvalidateVisual();
+        NotesChanged?.Invoke();
     }
 
     /// <summary>测试辅助：模拟一次"按下—拖动—松开"的绘制，返回新建音符。</summary>
@@ -721,6 +818,12 @@ public sealed class PianoRoll : Control
 
     /// <summary>测试辅助：把 tick 换算成画布 X。</summary>
     public double TickToXForTest(long tick) => _layout.TickToX(tick);
+
+    /// <summary>测试辅助：当前横向滚动量。</summary>
+    public double ScrollXForTest => _layout.ScrollX;
+
+    /// <summary>测试辅助：设置横向滚动量。</summary>
+    public void SetScrollXForTest(double x) { _layout.ScrollX = x; InvalidateVisual(); }
 
     /// <summary>测试辅助：把音符号换算成画布 Y。</summary>
     public double NoteToYForTest(int noteNum) => _layout.NoteToY(noteNum);
@@ -820,6 +923,22 @@ public sealed class PianoRoll : Control
             }
             case DragMode.Move when _dragNote is not null:
             {
+                // 向左拖动 = 删除时值（缩短），不是平移音符。
+                // 手机上右边缘的感应区很窄，用户往左拖时常常按在音符本体上，
+                // 以前这会变成「整个音符左移」。现在从右半部分往左拖直接转为改时值。
+                if (p.X < _dragOrigin.X)
+                {
+                    var centerX = (_layout.TickToX(_dragNote.StartTick)
+                                   + _layout.TickToX(_dragNote.EndTick)) / 2;
+                    if (_dragOrigin.X >= centerX)
+                    {
+                        _mode = DragMode.Resize;
+                        _dragNote.LengthTicks = Math.Max(
+                            _layout.SnapTicks, _layout.Snap(_layout.XToTick(p.X)) - _dragNote.StartTick);
+                        InvalidateVisual();
+                        break;
+                    }
+                }
                 var deltaTicks = (long)((p.X - _dragOrigin.X) / _layout.PixelsPerTick);
                 var deltaNote = _layout.YToNote(p.Y) - _layout.YToNote(_dragOrigin.Y);
                 foreach (var (note, start, num) in _dragOriginals)
@@ -847,17 +966,10 @@ public sealed class PianoRoll : Control
                 EraseAt(p);
                 break;
             }
-            case DragMode.None:
-            {
-                // 单指空白拖动 = 平移（移动端习惯）
-                if (_pointers.Count == 1 && p.X >= _layout.KeyboardWidth)
-                {
-                    _layout.ScrollX = Math.Max(0, _layout.ScrollX - (p.X - _dragOrigin.X));
-                    _dragOrigin = p;
-                    InvalidateVisual();
-                }
-                break;
-            }
+            // 注：以前这里有个「DragMode.None 单指空白拖动 = 平移」的分支，
+            // 但画笔在空白处按下就是画音符、选择是框选、橡皮是擦除，
+            // 只要模式没设上（或指针状态残留），任何拖动都会变成平移卷帘。
+            // 平移现在只走双指（DragMode.Pinch），单指拖动只做编辑。
         }
         e.Handled = true;
     }
@@ -872,6 +984,10 @@ public sealed class PianoRoll : Control
         }
         var edited = _mode is DragMode.Create or DragMode.Move or DragMode.Resize
             or DragMode.PitchPoint or DragMode.Erase;
+        if (edited)
+        {
+            ResolveOverlaps();
+        }
         _mode = DragMode.None;
         _dragNote = null;
         _created = null;
@@ -884,6 +1000,92 @@ public sealed class PianoRoll : Control
             NotesChanged?.Invoke();
         }
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// 同一时刻只允许一个音符：把时间上重叠的音符截断。
+    /// 编辑器里拖动很容易把两个音符叠在一起，引擎的混音是直接相加，
+    /// 重叠处会出现两个音同时唱（双重唱）。这里按起点排序，
+    /// 后一个的起点若早于前一个的终点，就把前一个截到下一个起点。
+    /// </summary>
+    internal void ResolveOverlaps()
+    {
+        if (Notes is not List<PianoNote> list || list.Count < 2)
+        {
+            return;
+        }
+
+        // 起点相同时新建的（Id 大）优先：它覆盖旧的。
+        list.Sort((a, b) => a.StartTick != b.StartTick
+            ? a.StartTick.CompareTo(b.StartTick)
+            : b.Id.CompareTo(a.Id));
+
+        var kept = new List<PianoNote>(list.Count);
+        foreach (var n in list)
+        {
+            if (kept.Count > 0)
+            {
+                var prev = kept[^1];
+                if (n.StartTick == prev.StartTick)
+                {
+                    // 完全被更新的音符盖住：丢掉旧的
+                    _selection.Remove(n);
+                    if (ReferenceEquals(Selected, n))
+                    {
+                        Selected = null;
+                    }
+                    continue;
+                }
+                if (n.StartTick < prev.StartTick + prev.LengthTicks)
+                {
+                    prev.LengthTicks = Math.Max(1, n.StartTick - prev.StartTick);
+                }
+            }
+            kept.Add(n);
+        }
+
+        if (kept.Count != list.Count)
+        {
+            list.Clear();
+            list.AddRange(kept);
+        }
+        else
+        {
+            // 顺序可能变了，写回排序后的结果
+            list.Clear();
+            list.AddRange(kept);
+        }
+    }
+
+    /// <summary>
+    /// 指针被系统收回（来电、分屏、手势截走）时不会再来 OnPointerReleased。
+    /// 这里必须清干净，否则 _pointers 残留会让后续拖动误判成双指捏合。
+    /// </summary>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        var wasEditing = _mode is DragMode.Create or DragMode.Move or DragMode.Resize
+            or DragMode.PitchPoint or DragMode.Erase;
+        if (_mode == DragMode.Create)
+        {
+            FinishDrawNote();
+        }
+        if (wasEditing)
+        {
+            ResolveOverlaps();
+        }
+        _pointers.Clear();
+        _mode = DragMode.None;
+        _dragNote = null;
+        _created = null;
+        _dragOriginals.Clear();
+        _curveNote = null;
+        _curvePoint = null;
+        InvalidateVisual();
+        if (wasEditing)
+        {
+            NotesChanged?.Invoke();
+        }
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

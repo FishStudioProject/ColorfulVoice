@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace ColorfulVoice.Services;
 
-/// <summary>已导入的音源列表（参考 OpenUtau 的音源列表：名称 + oto 路径）。</summary>
+/// <summary>已导入的音源列表（名称 + oto 路径）。</summary>
 public sealed class BankEntry
 {
     public string Name { get; set; } = "";

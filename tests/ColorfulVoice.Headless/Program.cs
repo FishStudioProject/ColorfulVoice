@@ -23,6 +23,65 @@ if (args.Contains("--bank-test"))
     return BankTest(args);
 }
 
+if (args.Contains("--pan-guard-test"))
+{
+    // 回归：绘制 / 移动 / 擦除时卷帘不能被拖动平移。
+    // 早先 DragMode.None 下有一句无条件的「单指空白拖动 = 平移」，
+    // 只要模式没设上（或指针状态残留），任何拖动都会把卷帘拖走。
+    var notes = new List<ColorfulVoice.Controls.PianoNote>
+    {
+        new() { Id = 1, StartTick = 480, LengthTicks = 480, NoteNum = 60, Lyric = "a" },
+    };
+    var roll = new ColorfulVoice.Controls.PianoRoll { Notes = notes, SnapTicks = 120 };
+    roll.Measure(new Avalonia.Size(1000, 600));
+    roll.Arrange(new Avalonia.Rect(0, 0, 1000, 600));
+
+    roll.SetScrollXForTest(120);
+    var startScroll = roll.ScrollXForTest;
+
+    // 1) 在空白处画音符（画笔工具），拖完不能改变滚动
+    var blankX = roll.TickToXForTest(3000);
+    var blankY = roll.NoteToYForTest(72);
+    roll.SimulateDrawNote(blankX, blankY, blankX - 200, blankY + 20);
+    var afterDraw = roll.ScrollXForTest;
+
+    // 2) 移动已有音符
+    var nx = roll.TickToXForTest(600);
+    var ny = roll.NoteToYForTest(60) + 8;
+    roll.SimulateDragNote(nx, ny, nx - 150, ny + 10);
+    var afterMove = roll.ScrollXForTest;
+
+    // 3) 橡皮擦除
+    roll.Tool = ColorfulVoice.Controls.PianoRoll.EditTool.Eraser;
+    roll.SimulateEraseAt(nx, ny);
+    var afterErase = roll.ScrollXForTest;
+
+    var ok = Math.Abs(afterDraw - startScroll) < 0.01
+             && Math.Abs(afterMove - startScroll) < 0.01
+             && Math.Abs(afterErase - startScroll) < 0.01;
+    Console.WriteLine($"卷帘滚动: 初始={startScroll} 画后={afterDraw} 移后={afterMove} 擦后={afterErase}");
+    Console.WriteLine(ok ? "卷帘不被编辑拖动自检通过" : "卷帘不被编辑拖动自检失败");
+
+    // 向左拖动（从右半部分按下）= 删除时值，音符起点不变
+    var trimNotes = new List<ColorfulVoice.Controls.PianoNote>
+    {
+        new() { Id = 1, StartTick = 0, LengthTicks = 1920, NoteNum = 60, Lyric = "a" },
+    };
+    var roll2 = new ColorfulVoice.Controls.PianoRoll { Notes = trimNotes, SnapTicks = 120 };
+    roll2.Measure(new Avalonia.Size(1000, 600));
+    roll2.Arrange(new Avalonia.Rect(0, 0, 1000, 600));
+    var note2 = trimNotes[0];
+    var bodyX = (roll2.TickToXForTest(note2.StartTick) + roll2.TickToXForTest(note2.EndTick)) / 2 + 40;
+    var bodyY = roll2.NoteToYForTest(note2.NoteNum) + 8;
+    roll2.SimulateDragLeftFromBody(bodyX, bodyY, roll2.TickToXForTest(960), bodyY);
+    var trimmed = note2.StartTick == 0 && note2.LengthTicks == 960;
+    Console.WriteLine($"向左拖动删时值：起点={note2.StartTick} 长度={note2.LengthTicks} 正确={trimmed}");
+
+    var allOk = ok && trimmed;
+    Console.WriteLine(allOk ? "编辑交互自检通过" : "编辑交互自检失败");
+    return allOk ? 0 : 1;
+}
+
 if (args.Contains("--note-draw-test"))
 {
     var notes = new List<ColorfulVoice.Controls.PianoNote>();
@@ -50,6 +109,20 @@ if (args.Contains("--note-draw-test"))
 
     // 第三个音符沿用上一个歌词
     ok &= left.Lyric == notes[0].Lyric;
+
+    // 同一时刻只允许一个音符：画一个与已有音符重叠的，前一个应被截断
+    var overlapStart = roll.TickToXForTest(960);   // 落在第一个音符内部
+    var overlapEnd = roll.TickToXForTest(2400);
+    var overlapping = roll.SimulateDrawNote(overlapStart, roll.NoteToYForTest(72), overlapEnd, roll.NoteToYForTest(72));
+    var sorted = notes.OrderBy(n => n.StartTick).ToList();
+    var anyOverlap = false;
+    for (var i = 0; i < sorted.Count - 1; i++)
+    {
+        if (sorted[i].StartTick + sorted[i].LengthTicks > sorted[i + 1].StartTick) anyOverlap = true;
+    }
+    ok &= !anyOverlap;
+    Console.WriteLine($"防重叠：{notes.Count} 个音符，仍有重叠={anyOverlap}");
+
     Console.WriteLine(ok ? "音符绘制自检通过" : "音符绘制自检失败");
     return ok ? 0 : 1;
 }

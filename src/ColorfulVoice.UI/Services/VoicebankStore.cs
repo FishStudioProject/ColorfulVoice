@@ -9,7 +9,7 @@ using Avalonia.Platform.Storage;
 
 namespace ColorfulVoice.Services;
 
-/// <summary>已安装音源（OpenUtau Mobile 式：ZIP 安装 → 私有目录 → 列表选择）。</summary>
+/// <summary>已安装音源：ZIP 安装 → 私有目录 → 列表选择。</summary>
 public sealed class InstalledBank
 {
     public string Id { get; set; } = "";

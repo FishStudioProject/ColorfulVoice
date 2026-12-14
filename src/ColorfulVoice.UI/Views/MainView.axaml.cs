@@ -594,7 +594,39 @@ public partial class MainView : UserControl
             }
 
             var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "colorfulvoice-export.wav");
-            var (peak, seconds) = RenderToWav(temp, _otoPath, _voiceDir);
+            var oto = _otoPath;
+            var voiceDir = _voiceDir;
+
+            // 导出同样走后台渲染，并显示进度（长歌渲染要几秒）
+            RenderProgress.Value = 0;
+            RenderProgress.IsVisible = true;
+            StatusText.Text = "导出中…";
+            NanoFish.Interop.NanoFish.SetProgressHandler((done, total) =>
+            {
+                var ratio = total <= 0 ? 1.0 : (double)done / total;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    RenderProgress.Value = ratio;
+                    StatusText.Text = $"导出中… {(int)(ratio * 100)}%";
+                });
+            });
+
+            // 音符列表属于 UI 线程：先在 UI 线程取快照，后台任务只碰快照
+            var exportNotes = BuildNoteData();
+            var exportTempo = (float)Roll.Tempo;
+
+            (float Peak, double Seconds) result;
+            try
+            {
+                result = await Task.Run(() => RenderToWav(temp, exportNotes, exportTempo, oto, voiceDir));
+            }
+            finally
+            {
+                NanoFish.Interop.NanoFish.SetProgressHandler(null);
+                RenderProgress.IsVisible = false;
+            }
+
+            var (peak, seconds) = result;
             var info = NanoFish.Interop.NanoFish.LastRenderWarnings;
             await Services.FileStaging.WriteBackAsync(file, temp);
             StatusText.Text = peak < 0.001f
@@ -603,6 +635,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
+            RenderProgress.IsVisible = false;
             StatusText.Text = $"导出失败：{ex.Message}";
         }
     }
@@ -611,10 +644,10 @@ public partial class MainView : UserControl
     /// 渲染当前音符并写成 WAV（同步方法：Span 不能在 async 里跨 await 使用）。
     /// 返回峰值与时长，供状态栏判断是否静音。
     /// </summary>
-    private (float Peak, double Seconds) RenderToWav(string path, string oto, string voiceDir)
+    private (float Peak, double Seconds) RenderToWav(
+        string path, List<UstNoteData> notes, float tempo, string oto, string voiceDir)
     {
-        using var pcm = NanoFish.Interop.NanoFish.RenderNotes(
-            BuildNoteData(), (float)Roll.Tempo, oto, voiceDir);
+        using var pcm = NanoFish.Interop.NanoFish.RenderNotes(notes, tempo, oto, voiceDir);
         var peak = 0f;
         foreach (var sample in pcm.Samples)
         {
@@ -642,11 +675,15 @@ public partial class MainView : UserControl
             })
             .ToList();
 
+    /// <summary>渲染版本号：每次编辑递增，用来丢弃过期的后台渲染结果。</summary>
+    private int _renderVersion;
+
     /// <summary>音符被编辑后调用：丢掉旧的渲染结果，下次试听重新合成。</summary>
     private void InvalidateRender()
     {
         _rendered?.Dispose();
         _rendered = null;
+        _renderVersion++;
     }
 
     private void TogglePlayback()
@@ -662,18 +699,68 @@ public partial class MainView : UserControl
             return;
         }
 
+        if (_rendering)
+        {
+            return;
+        }
+
+        // 渲染放到后台线程，界面用进度条显示百分比。
+        // 一首 1000+ 音符的歌要渲染几秒，卡在 UI 线程会像死机。
+        _ = RenderAndPlayAsync();
+    }
+
+    private bool _rendering;
+
+    private async Task RenderAndPlayAsync()
+    {
+        _rendering = true;
+        var version = _renderVersion;
+        var notes = BuildNoteData();
+        var tempo = (float)Roll.Tempo;
+        var oto = _otoPath!;
+        var voiceDir = _voiceDir!;
+
+        RenderProgress.Value = 0;
+        RenderProgress.IsVisible = true;
+        StatusText.Text = "渲染中…";
+
+        // 进度回调在引擎线程里同步触发，必须切回 UI 线程改控件
+        NanoFish.Interop.NanoFish.SetProgressHandler((done, total) =>
+        {
+            var ratio = total <= 0 ? 1.0 : (double)done / total;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                RenderProgress.Value = ratio;
+                StatusText.Text = $"渲染中… {(int)(ratio * 100)}%";
+            });
+        });
+
         try
         {
-            // 按内存音符渲染，编辑后的歌词/音高曲线立刻生效（旧实现读磁盘 UST，听到的是旧音频）
-            _rendered ??= NanoFish.Interop.NanoFish.RenderNotes(
-                BuildNoteData(), (float)Roll.Tempo, _otoPath, _voiceDir);
-            var peak = 0f;
-            foreach (var sample in _rendered.Samples)
+            // Span 不能跨 await：渲染与峰值统计都放进后台任务
+            var (buffer, peak) = await Task.Run(() =>
             {
-                var value = MathF.Abs(sample);
-                if (value > peak) peak = value;
-            }
+                var rendered = NanoFish.Interop.NanoFish.RenderNotes(notes, tempo, oto, voiceDir);
+                var p = 0f;
+                foreach (var sample in rendered.Samples)
+                {
+                    var v = MathF.Abs(sample);
+                    if (v > p) p = v;
+                }
+                return (rendered, p);
+            });
             var info = NanoFish.Interop.NanoFish.LastRenderWarnings;
+
+            // 渲染期间用户又改了音符：这份结果已经过期，丢掉重来
+            if (version != _renderVersion)
+            {
+                buffer.Dispose();
+                StatusText.Text = "音符已变化，请再按一次播放";
+                return;
+            }
+
+            _rendered?.Dispose();
+            _rendered = buffer;
 
             _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
             _player.Load(_rendered.Samples);
@@ -698,6 +785,12 @@ public partial class MainView : UserControl
         {
             StatusText.Text = $"试听失败：{ex.Message}";
             StopPlayback();
+        }
+        finally
+        {
+            NanoFish.Interop.NanoFish.SetProgressHandler(null);
+            RenderProgress.IsVisible = false;
+            _rendering = false;
         }
     }
 
