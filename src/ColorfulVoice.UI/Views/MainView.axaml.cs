@@ -46,7 +46,6 @@ public partial class MainView : UserControl
 
         BuildDemoNotes();
         Roll.Notes = _notes;
-        Roll.NoteDoubleClicked += OnNoteDoubleClicked;
         Roll.NoteCreated += _ => StatusText.Text = string.Empty;
         Roll.NotesChanged += () =>
         {
@@ -903,14 +902,27 @@ public partial class MainView : UserControl
         return string.Join("\n", lines);
     }
 
-        private async void OnNoteDoubleClicked(PianoNote note)
+    /// <summary>
+    /// 音符属性（歌词 / 音高 / 时值 / 力度 / 颤音）。
+    /// 入口是工具栏按钮，不再是双击音符——双击音符现在用来创建音高曲线。
+    /// </summary>
+    private async void OnNotePropertiesClick(object? sender, RoutedEventArgs e)
     {
+        var note = Roll.Selected;
+        if (note is null)
+        {
+            StatusText.Text = "先选中一个音符";
+            return;
+        }
         try
         {
             var dialog = new Views.NotePropertiesWindow(note);
             if (await ShowOverlayAsync(dialog, "音符属性"))
             {
                 Roll.InvalidateVisual();
+                InvalidateRender();
+                _dirty = true;
+                UpdateHeaderInfo();
                 StatusText.Text = string.Empty;
             }
         }

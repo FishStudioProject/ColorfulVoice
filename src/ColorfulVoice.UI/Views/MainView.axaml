@@ -138,6 +138,10 @@
                       ToolTip.Tip="删除选中音符" Click="OnDeleteSelectionClick">
             <PathIcon Width="16" Height="16" Data="{DynamicResource PhTrash}" />
           </arc:Button>
+          <arc:Button x:Name="PropertiesButton" Variant="Ghost" Size="Small" Classes="tool"
+                      ToolTip.Tip="音符属性（歌词 / 音高 / 时值 / 力度 / 颤音）" Click="OnNotePropertiesClick">
+            <PathIcon Width="16" Height="16" Data="{DynamicResource PhNotePencil}" />
+          </arc:Button>
 
           <Border Width="1" Background="#E4E6EF" Margin="6,6" />
 

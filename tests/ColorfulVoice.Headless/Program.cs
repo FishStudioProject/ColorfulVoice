@@ -646,6 +646,37 @@ static int PitchTest()
     ok &= again is not null && again.Points.Count == 3 && Math.Abs(again.Points[1].X - 20) < 0.001;
     ok &= rebuilt.Contains("Envelope=");
 
+    // 形状语义必须和引擎 pitch_at 一致（s 缓动 / r 反向 / j 阶跃）
+    var shapeCurve = new NanoFish.Interop.PitchCurve();
+    shapeCurve.Points.Add(new NanoFish.Interop.PitchPoint { X = 0, Y = 0, Shape = 's' });
+    shapeCurve.Points.Add(new NanoFish.Interop.PitchPoint { X = 100, Y = 1 });
+    var midS = shapeCurve.YAt(50);           // S 形中点 = 0.5
+    shapeCurve.Points[0].Shape = 'j';
+    var midJ = shapeCurve.YAt(50);           // 阶跃：段内保持起点值
+    var endJ = shapeCurve.YAt(100);
+    ok &= Math.Abs(midS - 0.5) < 0.01 && Math.Abs(midJ) < 1e-6 && Math.Abs(endJ - 1) < 1e-6;
+    Console.WriteLine($"形状：S中点={midS:F3} 阶跃中点={midJ:F3} 阶跃终点={endJ:F3}");
+
+    // 全零曲线（UTAU 默认的 PBS/PBW，PBY 全 0）不算弯曲，显示时要跳过
+    var flat = NanoFish.Interop.PitchCurve.FromExtras("PBS=-60\nPBW=119");
+    var zero = new NanoFish.Interop.PitchCurve();
+    zero.Points.Add(new NanoFish.Interop.PitchPoint { X = 0, Y = 0 });
+    zero.Points.Add(new NanoFish.Interop.PitchPoint { X = 100, Y = 0 });
+    ok &= zero.HasBend == false && curve.HasBend;
+    Console.WriteLine($"全零曲线 HasBend={zero.HasBend}（应为 False），真实弯曲={curve.HasBend}");
+
+    // 双击音符创建曲线（不再被属性窗截走）
+    var rollNotes = new List<ColorfulVoice.Controls.PianoNote>
+    {
+        new() { Id = 1, StartTick = 0, LengthTicks = 480, NoteNum = 60, Lyric = "a" },
+    };
+    var roll = new ColorfulVoice.Controls.PianoRoll { Notes = rollNotes, SnapTicks = 120, Tempo = 120 };
+    roll.Measure(new Avalonia.Size(1000, 600));
+    roll.Arrange(new Avalonia.Rect(0, 0, 1000, 600));
+    roll.OpenPitchCurve(rollNotes[0]);
+    ok &= rollNotes[0].Curve is { Points.Count: 2 } && roll.Selected == rollNotes[0];
+    Console.WriteLine($"双击创建曲线：点数={rollNotes[0].Curve?.Points.Count} 选中={roll.Selected == rollNotes[0]}");
+
     Console.WriteLine(ok ? "音高曲线往返 OK" : $"音高曲线往返失败:\n{rebuilt}");
     return ok ? 0 : 1;
 }

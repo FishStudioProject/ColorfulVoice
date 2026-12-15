@@ -293,7 +293,8 @@ dotnet run -c Release --project tests/ColorfulVoice.Headless -- --save-test
 
 ![音高曲线](docs/pitch-curve.png)
 
-- 双击音符生成一条平直曲线（两个端点）；拖动圆点上下调整半音（吸附 1/2 半音，范围 ±24）；
+- 双击音符生成一条平直曲线（两个端点）；拖动圆点上下调整半音（吸附 1/2 半音，范围 ±24），水平方向可调位置（夹在相邻点之间）；
+- 曲线按 PBM 形状（`s`/`r`/`j`）采样绘制，与引擎 `pitch_at` 一致；只在音符范围内绘制（PBS 为负时不溢出到前一个音符）；PBY 全 0 的默认曲线不画；
 - 曲线按 `PBS/PBW/PBY/PBM` 语义解析成绝对点，绘制覆盖在音符上；
 - 保存时用 `PitchCurve.ReplaceLines()` 重写这四行，`Envelope/VBR` 等其它字段不受影响；
 - 往返测试：`--pitch-test`（解析 → 重写 → 再解析，并确认 `Envelope` 仍在）。
@@ -334,7 +335,7 @@ dotnet run -c Release --project tests/ColorfulVoice.Headless -- --save-test
 | presamp.ini `[REPLACE]` | ✅ 引擎 |
 | Velocity / Intensity → 增益，Modulation → 颤音深度 | ✅ 引擎 |
 | 批量歌词对话框 | ✅ UI（更多 → 批量歌词…） |
-| 音符属性面板（歌词/音高/时值/力度） | ✅ UI（双击音符） |
+| 音符属性面板（歌词/音高/时值/力度） | ✅ UI（工具栏「音符属性」按钮） |
 | 音源库扫描面板 | ✅ UI（音源管理器 → 音源库…） |
 | 颤音 UI（深度/周期 → `VBR=`） | ✅ 音符属性面板 |
 | 呼吸音开关（`br`，全局） | ✅ 更多菜单，写入 `nanofish_set_breath_alias` |

@@ -24,6 +24,25 @@ public sealed class PitchCurve
 
     public bool IsEmpty => Points.Count < 2;
 
+    /// <summary>
+    /// 曲线是否真的有音高变化。UTAU 默认会给每个音符写 PBS/PBW（PBY 全 0），
+    /// 这种「全零曲线」引擎会跳过、不改变音高，显示上也不该画出来。
+    /// </summary>
+    public bool HasBend
+    {
+        get
+        {
+            foreach (var p in Points)
+            {
+                if (Math.Abs(p.Y) > 1e-4)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     public PitchCurve Clone()
     {
         var c = new PitchCurve();
@@ -138,7 +157,11 @@ public sealed class PitchCurve
         return string.Join("\n", kept);
     }
 
-    /// <summary>按 X（毫秒）线性插值求 Y。</summary>
+    /// <summary>
+    /// 按 X（毫秒）求 Y。形状语义与引擎 <c>render::pitch_at</c> 一致：
+    /// `s` 余弦缓动、`r` 反向余弦、`j` 阶跃，其余线性。
+    /// 显示用这个函数采样，才能画得跟实际发声的曲线一致。
+    /// </summary>
     public double YAt(double x)
     {
         if (Points.Count == 0)
@@ -156,7 +179,19 @@ public sealed class PitchCurve
             if (x <= b.X)
             {
                 var span = b.X - a.X;
-                return span <= 1e-9 ? b.Y : a.Y + (b.Y - a.Y) * (x - a.X) / span;
+                if (span <= 1e-9)
+                {
+                    return b.Y;
+                }
+                var t = Math.Clamp((x - a.X) / span, 0.0, 1.0);
+                var eased = a.Shape switch
+                {
+                    's' => 0.5 - 0.5 * Math.Cos(Math.PI * t),
+                    'r' => 1.0 - (0.5 - 0.5 * Math.Cos(Math.PI * t)),
+                    'j' => t >= 1.0 ? 1.0 : 0.0,
+                    _ => t,
+                };
+                return a.Y + (b.Y - a.Y) * eased;
             }
         }
         return Points[^1].Y;

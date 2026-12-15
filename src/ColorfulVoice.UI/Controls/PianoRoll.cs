@@ -392,24 +392,67 @@ public sealed class PianoRoll : Control
             {
                 continue;
             }
+            // 全零曲线（UTAU 给每个音符默认写的 PBS/PBW，PBY 全 0）没有音高变化，
+            // 引擎会跳过它，这里也不画——否则每个音符上都横着一条绿线。
+            var isSelected = ReferenceEquals(note, Selected);
+            if (!curve.HasBend && !isSelected)
+            {
+                continue;
+            }
+
+            var noteLeft = _layout.TickToX(note.StartTick);
+            var noteRight = _layout.TickToX(note.EndTick);
+            if (noteRight < _layout.KeyboardWidth || noteLeft > w)
+            {
+                continue;
+            }
+            var top = _layout.NoteToY(note.NoteNum);
+            var bottom = top + _layout.RowHeight;
+            if (bottom < 0 || top > h)
+            {
+                continue;
+            }
+
+            // 按形状（s/r/j）采样成折线，跟引擎实际发声的曲线一致；
+            // 只画音符范围内的部分——PBS 常是负值（起点在音符之前），
+            // 不裁剪的话曲线会画到前一个音符上。
+            var fromMs = 0.0;
+            var toMs = note.LengthTicks / TicksPerMs;
+            var startMs = Math.Max(fromMs, curve.Points[0].X);
+            var endMs = Math.Min(toMs, curve.Points[^1].X);
+            if (endMs <= startMs)
+            {
+                continue;
+            }
+
             var geometry = new StreamGeometry();
             using (var ctx = geometry.Open())
             {
-                var first = curve.Points[0];
-                ctx.BeginFigure(new Point(CurveX(note, first.X), CurveY(note, first.Y)), false);
-                for (var i = 1; i < curve.Points.Count; i++)
+                const int samples = 48;
+                var firstX = CurveX(note, startMs);
+                ctx.BeginFigure(new Point(firstX, CurveY(note, curve.YAt(startMs))), false);
+                for (var i = 1; i <= samples; i++)
                 {
-                    var p = curve.Points[i];
-                    ctx.LineTo(new Point(CurveX(note, p.X), CurveY(note, p.Y)));
+                    var xMs = startMs + (endMs - startMs) * i / samples;
+                    ctx.LineTo(new Point(CurveX(note, xMs), CurveY(note, curve.YAt(xMs))));
                 }
                 ctx.EndFigure(false);
             }
-            context.DrawGeometry(null, CurvePen, geometry);
 
-            if (ReferenceEquals(note, Selected))
+            using (context.PushClip(new Rect(noteLeft, 0, Math.Max(1, noteRight - noteLeft), h)))
+            {
+                context.DrawGeometry(null, CurvePen, geometry);
+            }
+
+            if (isSelected)
             {
                 foreach (var p in curve.Points)
                 {
+                    // 超出音符范围的点不画（否则会落在相邻音符上，还拖不到）
+                    if (p.X < fromMs || p.X > toMs)
+                    {
+                        continue;
+                    }
                     var center = new Point(CurveX(note, p.X), CurveY(note, p.Y));
                     var brush = ReferenceEquals(p, _curvePoint) ? CurveHandleActive : CurveHandle;
                     context.DrawEllipse(brush, null, center, 4, 4);
@@ -492,8 +535,6 @@ public sealed class PianoRoll : Control
     // 交互
     // ------------------------------------------------------------------
 
-    /// <summary>双击音符时触发（用于打开属性面板）。</summary>
-    public event Action<PianoNote>? NoteDoubleClicked;
 
     /// <summary>用鼠标/手指新画出一个音符后触发。</summary>
     public event Action<PianoNote>? NoteCreated;
@@ -511,7 +552,11 @@ public sealed class PianoRoll : Control
             var (doubleHit, _) = _layout.HitTest(Notes, doublePos.X, doublePos.Y);
             if (doubleHit is not null)
             {
-                NoteDoubleClicked?.Invoke(doubleHit);
+                // 双击音符 = 创建/编辑它的音高曲线（PIT/PBS）。
+                // 属性窗（歌词/音高/时值/力度）改由工具栏的「音符属性」按钮进入：
+                // 早先双击先被属性窗截走，曲线创建分支永远到不了，
+                // 用户双击音符只会弹出属性窗，看起来像"曲线画不出来"。
+                OpenPitchCurve(doubleHit);
                 e.Handled = true;
                 return;
             }
@@ -558,11 +603,16 @@ public sealed class PianoRoll : Control
 
         Focus();
 
-        // 先判曲线点（选中音符才有把手）
+        // 先判曲线点（选中音符才有把手）；超出音符范围的点不画也不给命中
         if (Selected?.Curve is { } selectedCurve)
         {
+            var lengthMs = Selected.LengthTicks / TicksPerMs;
             foreach (var point in selectedCurve.Points)
             {
+                if (point.X < 0 || point.X > lengthMs)
+                {
+                    continue;
+                }
                 var center = new Point(CurveX(Selected, point.X), CurveY(Selected, point.Y));
                 if (Math.Abs(center.X - p.X) <= 8 && Math.Abs(center.Y - p.Y) <= 8)
                 {
@@ -589,22 +639,6 @@ public sealed class PianoRoll : Control
             _mode = DragMode.BoxSelect;
             _selection.Clear();
             e.Pointer.Capture(this);
-            InvalidateVisual();
-            e.Handled = true;
-            return;
-        }
-
-        if (hit is not null && e.ClickCount == 2)
-        {
-            if (hit.Curve is null || hit.Curve.Points.Count < 2)
-            {
-                PushUndo();
-                var lengthMs = hit.LengthTicks / TicksPerMs;
-                hit.Curve = new PitchCurve();
-                hit.Curve.Points.Add(new PitchPoint { X = 0, Y = 0 });
-                hit.Curve.Points.Add(new PitchPoint { X = lengthMs, Y = 0 });
-            }
-            Selected = hit;
             InvalidateVisual();
             e.Handled = true;
             return;
@@ -808,6 +842,28 @@ public sealed class PianoRoll : Control
         NotesChanged?.Invoke();
     }
 
+    /// <summary>
+    /// 为音符创建/选中音高曲线：没有就生成一条平直的两点曲线（起点到终点），
+    /// 有就只是选中它。双击音符和工具栏「音高曲线」按钮都走这里。
+    /// </summary>
+    public void OpenPitchCurve(PianoNote note)
+    {
+        if (note.Curve is null || note.Curve.Points.Count < 2)
+        {
+            PushUndo();
+            var lengthMs = note.LengthTicks / TicksPerMs;
+            var curve = new PitchCurve();
+            curve.Points.Add(new PitchPoint { X = 0, Y = 0 });
+            curve.Points.Add(new PitchPoint { X = lengthMs, Y = 0 });
+            note.Curve = curve;
+        }
+        _selection.Clear();
+        _selection.Add(note);
+        Selected = note;
+        InvalidateVisual();
+        NotesChanged?.Invoke();
+    }
+
     /// <summary>测试辅助：模拟一次"按下—拖动—松开"的绘制，返回新建音符。</summary>
     public PianoNote SimulateDrawNote(double fromX, double fromY, double toX, double toY)
     {
@@ -896,6 +952,16 @@ public sealed class PianoRoll : Control
                 var centerY = _layout.NoteToY(_curveNote.NoteNum) + _layout.RowHeight / 2;
                 var semitones = (centerY - p.Y) / _layout.RowHeight;
                 _curvePoint.Y = Math.Clamp(Math.Round(semitones * 2) / 2, -24, 24);
+
+                // 水平方向也跟随（之前只能上下拖，点位置固定死）。
+                // 夹在音符范围内，并保证不越过相邻点，避免出现负段宽。
+                var ms = (_layout.XToTick(p.X) - _curveNote.StartTick) / TicksPerMs;
+                var lengthMs = _curveNote.LengthTicks / TicksPerMs;
+                var points = _curveNote.Curve!.Points;
+                var index = points.IndexOf(_curvePoint);
+                var lower = index > 0 ? points[index - 1].X + 1 : 0;
+                var upper = index >= 0 && index < points.Count - 1 ? points[index + 1].X - 1 : lengthMs;
+                _curvePoint.X = Math.Clamp(Math.Round(ms), Math.Min(lower, upper), Math.Max(lower, upper));
                 InvalidateVisual();
                 break;
             }
