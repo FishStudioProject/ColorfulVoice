@@ -8,6 +8,11 @@ using ColorfulVoice.Controls;
 
 // 无显示器环境下的 UI 验证：真 Skia 渲染一帧，存成 PNG。
 // 用法: dotnet run -c Release --project tests/ColorfulVoice.Headless -- out.png
+if (args.Contains("--flow-test"))
+{
+    return FlowTest();
+}
+
 if (args.Contains("--self-test"))
 {
     return SelfTest();
@@ -412,6 +417,107 @@ static string? FindUiSourceDir()
         }
     }
     return null;
+}
+
+/// <summary>
+/// 0.1.0 常用流程自测：新建工程 → 画音符 → 改歌词 → 改速度 → 存工程 → 重新打开 →
+/// 导出 WAV → 撤销栈隔离。走的是和界面按钮同一套代码路径。
+/// </summary>
+static int FlowTest()
+{
+    var failures = 0;
+    void Check(bool ok, string what)
+    {
+        Console.WriteLine($"  {(ok ? "ok  " : "FAIL")} {what}");
+        if (!ok) failures++;
+    }
+
+    var root = FindEngineTestData();
+    var oto = Path.Combine(root, "voicebank", "oto.ini");
+    var dir = Path.Combine(root, "voicebank");
+
+    // 先让音源库指向测试音源（新建工程会回退到「上次选的音源」）
+    var bank = ColorfulVoice.Services.VoicebankStore.InstallDirectory(dir, "流程测试音源");
+    ColorfulVoice.Services.VoicebankStore.SetCurrent(bank.Id);
+
+    AppBuilder.Configure<App>()
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        .WithInterFont()
+        .With(ColorfulVoice.AppFonts.Options)
+        .UseArc(arc => arc
+            .UseArcControls()
+            .UseArcMobile()
+            .UseArcSpecial()
+            .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.Light)
+                .Accent(TKCode.Arc.ArcAccentPreset.Neutral)))
+        .SetupWithoutStarting();
+
+    var window = new MainWindow { Width = 1080, Height = 640 };
+    window.Show();
+    Dispatcher.UIThread.RunJobs();
+    var view = (ColorfulVoice.Views.MainView)window.Content!;
+
+    // 1) 新建工程
+    view.NewProjectForTest();
+    Dispatcher.UIThread.RunJobs();
+    Check(view.InEditorForTest, "新建工程进入编辑界面");
+    Check(view.NotesForTest.Count == 0, $"新建工程音符为空（{view.NotesForTest.Count}）");
+    Check(view.OtoPathForTest is not null, $"新建工程自动绑定音源（{view.OtoPathForTest}）");
+
+    // 2) 画音符（通过卷帘的绘制路径）
+    var roll = view.RollForTest;
+    roll.Tempo = 120;
+    var n1 = roll.SimulateDrawNote(roll.TickToXForTest(0), roll.NoteToYForTest(60), roll.TickToXForTest(480), roll.NoteToYForTest(60));
+    var n2 = roll.SimulateDrawNote(roll.TickToXForTest(480), roll.NoteToYForTest(62), roll.TickToXForTest(960), roll.NoteToYForTest(62));
+    Check(view.NotesForTest.Count == 2, $"画出 2 个音符（{view.NotesForTest.Count}）");
+    Check(!roll.CanRedo && roll.CanUndo, "撤销栈可用");
+
+    // 3) 批量填歌词
+    var written = view.FillLyricsForTest(new[] { "a", "i" });
+    Check(written == 2 && n1.Lyric == "a" && n2.Lyric == "i", $"批量填歌词（{written} 个）");
+
+    // 4) 改速度
+    view.SetTempo(150);
+    Check(Math.Abs(view.TempoForTest - 150) < 0.01, $"改速度到 150（{view.TempoForTest}）");
+    Check(view.StatusForTest.Contains("150"), "状态栏显示新速度");
+
+    // 5) 导出 WAV（与「导出 WAV…」同一条渲染路径）
+    var wav = Path.Combine(Path.GetTempPath(), "cv-flow-" + Guid.NewGuid().ToString("N")[..8] + ".wav");
+    var (peak, seconds) = view.ExportWavForTest(wav);
+    Check(peak > 0.001f, $"导出 WAV 有声音（peak={peak:F3}）");
+    Check(File.Exists(wav) && new FileInfo(wav).Length > 1000, $"WAV 文件已写出（{new FileInfo(wav).Length} 字节）");
+    // 150 BPM 比 120 BPM 短：2 拍 = 0.8s（120 时是 1.0s）
+    Check(seconds > 0.5 && seconds < 1.1, $"导出时长符合 150 BPM（{seconds:F2}s）");
+
+    // 6) 存 .cvproj → 重新打开
+    var proj = Path.Combine(Path.GetTempPath(), "cv-flow-" + Guid.NewGuid().ToString("N")[..8] + ".cvproj");
+    view.SaveProjectForTest(proj);
+    Check(File.Exists(proj), "工程文件已写出");
+    view.NewProjectForTest();
+    Dispatcher.UIThread.RunJobs();
+    Check(view.NotesForTest.Count == 0, "新建后清空");
+    view.OpenProject(proj);
+    Dispatcher.UIThread.RunJobs();
+    Check(view.NotesForTest.Count == 2, $"重新打开工程音符数恢复（{view.NotesForTest.Count}）");
+    Check(Math.Abs(view.TempoForTest - 150) < 0.01, $"速度恢复（{view.TempoForTest}）");
+    Check(view.NotesForTest[0].Lyric == "a" && view.NotesForTest[1].Lyric == "i", "歌词恢复");
+
+    // 7) 撤销栈隔离：打开工程后按撤销不能把上一个工程的音符恢复出来
+    view.NewProjectForTest();
+    view.RollForTest.SimulateDrawNote(0, 0, 0, 0); // 先产生一步历史
+    var before = view.NotesForTest.Count;
+    view.OpenProject(proj);
+    Dispatcher.UIThread.RunJobs();
+    view.RollForTest.UndoForUi();
+    Dispatcher.UIThread.RunJobs();
+    Check(view.NotesForTest.Count == 2, $"打开工程后撤销不会恢复旧工程的音符（{view.NotesForTest.Count}，打开前 {before}）");
+
+    try { File.Delete(wav); File.Delete(proj); } catch { }
+    ColorfulVoice.Services.VoicebankStore.Remove(bank.Id);
+
+    Console.WriteLine(failures == 0 ? "常用流程自测通过" : $"常用流程自测失败（{failures} 项）");
+    return failures == 0 ? 0 : 1;
 }
 
 static int SelfTest()

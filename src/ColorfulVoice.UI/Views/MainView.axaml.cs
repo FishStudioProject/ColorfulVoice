@@ -160,6 +160,21 @@ public partial class MainView : UserControl
         _ustPath = null;
         _dirty = false;
         Roll.Notes = _notes;
+        Roll.ClearHistory();
+        InvalidateRender();
+
+        // 新工程没有 UST 可继承音源：直接用音源库里上次选的音源，
+        // 否则新建后按播放只会得到「当前工程没有音源路径」。
+        if (_otoPath is null)
+        {
+            var current = Services.VoicebankStore.Current;
+            if (current is not null && System.IO.File.Exists(current.OtoPath))
+            {
+                _otoPath = current.OtoPath;
+                _voiceDir = System.IO.Path.GetDirectoryName(current.OtoPath);
+            }
+        }
+
         UpdateHeaderInfo();
         StatusText.Text = string.Empty;
         ShowEditor();
@@ -189,6 +204,7 @@ public partial class MainView : UserControl
             case Views.BankWindow b: b.Closed += CloseOverlay; break;
             case Views.ProjectsWindow p: p.Closed += CloseOverlay; break;
             case Views.NotePropertiesWindow n: n.Closed += CloseOverlay; break;
+            case Views.TempoWindow t: t.Closed += CloseOverlay; break;
             case Views.LyricsWindow l: l.Closed += CloseOverlay; break;
             // 设置页只读或即时生效，用浮层左上角返回关闭
             case Views.SettingsView:
@@ -326,8 +342,7 @@ public partial class MainView : UserControl
         {
             _otoPath = dialog.OtoPath;
             _voiceDir = dialog.VoiceDir;
-            _rendered?.Dispose();
-            _rendered = null;
+            InvalidateRender();
             UpdateHeaderInfo();
             StatusText.Text = $"已切换音源：{System.IO.Path.GetFileName(_voiceDir)}";
         }
@@ -355,8 +370,7 @@ public partial class MainView : UserControl
             }
             _otoPath = oto;
             _voiceDir = dir;
-            _rendered?.Dispose();
-            _rendered = null;
+            InvalidateRender();
             UpdateHeaderInfo();
             StatusText.Text = $"已切换音源：{System.IO.Path.GetFileName(dir)}";
         }
@@ -407,26 +421,7 @@ public partial class MainView : UserControl
                 return;
             }
 
-            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                Title = "保存工程",
-                SuggestedFileName = "未命名工程.cvproj",
-                DefaultExtension = "cvproj",
-                FileTypeChoices = new[]
-                {
-                    new FilePickerFileType("ColorfulVoice 工程") { Patterns = new[] { "*.cvproj" } },
-                },
-            });
-            if (file is null)
-            {
-                return;
-            }
-
-            var path = file.Path.LocalPath;
-            WriteProject(path);
-            _projectPath = path;
-            RecentProjects.Add(path);
-            StatusText.Text = $"已保存 {System.IO.Path.GetFileName(path)}";
+            await SaveProjectWithPickerAsync();
         }
         catch (Exception ex)
         {
@@ -449,9 +444,48 @@ public partial class MainView : UserControl
     /// <summary>另存为：总是弹文件选择器。</summary>
     private async void OnSaveProjectAsClick(object? sender, RoutedEventArgs e)
     {
+        // 不能直接清 _projectPath 再调 OnSaveProjectClick：
+        // 用户在文件选择器里点取消，原来的工程路径就丢了，
+        // 之后按「保存」会再弹一次选择器。这里失败/取消时恢复原路径。
+        var previous = _projectPath;
         _projectPath = null;
-        OnSaveProjectClick(sender, e);
-        await Task.CompletedTask;
+        try
+        {
+            await SaveProjectWithPickerAsync();
+        }
+        finally
+        {
+            if (_projectPath is null)
+            {
+                _projectPath = previous;
+            }
+        }
+    }
+
+    /// <summary>弹选择器保存 .cvproj；取消时返回 false，不改 _projectPath。</summary>
+    private async Task<bool> SaveProjectWithPickerAsync()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "保存工程",
+            SuggestedFileName = "未命名工程.cvproj",
+            DefaultExtension = "cvproj",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("ColorfulVoice 工程") { Patterns = new[] { "*.cvproj" } },
+            },
+        });
+        if (file is null)
+        {
+            return false;
+        }
+
+        var path = file.Path.LocalPath;
+        WriteProject(path);
+        _projectPath = path;
+        RecentProjects.Add(path);
+        StatusText.Text = $"已保存 {System.IO.Path.GetFileName(path)}";
+        return true;
     }
 
     /// <summary>打开 .cvproj 工程。</summary>
@@ -495,6 +529,7 @@ public partial class MainView : UserControl
             _voiceDir = _otoPath is null ? null : System.IO.Path.GetDirectoryName(_otoPath);
 
             InvalidateRender();
+            Roll.ClearHistory();
             Roll.FitToNotes();
             UpdateHeaderInfo();
             RecentProjects.Add(path);
@@ -1038,7 +1073,103 @@ public partial class MainView : UserControl
         StatusText.Text = on ? "呼吸音已开启（休止处插 br）" : "呼吸音已关闭";
     }
 
-        private async void OnLyricsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    /// <summary>速度（BPM）编辑：改 Roll.Tempo，丢弃渲染缓存并标记未保存。</summary>
+    private async void OnTempoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new Views.TempoWindow(Roll.Tempo);
+            if (!await ShowOverlayAsync(dialog, "速度"))
+            {
+                return;
+            }
+            if (Math.Abs(dialog.Tempo - Roll.Tempo) < 1e-6)
+            {
+                return;
+            }
+            SetTempo(dialog.Tempo);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"设置速度失败：{ex.Message}";
+        }
+    }
+
+    /// <summary>设置速度并同步界面/渲染缓存（测试与菜单共用）。</summary>
+    public void SetTempo(double bpm)
+    {
+        Roll.Tempo = Math.Clamp(Math.Round(bpm, 1), 20, 300);
+        InvalidateRender();
+        _dirty = true;
+        UpdateHeaderInfo();
+        StatusText.Text = $"速度：{Roll.Tempo:0.#} BPM";
+    }
+
+    /// <summary>测试辅助：当前速度。</summary>
+    public double TempoForTest => Roll.Tempo;
+
+    // ---- 测试辅助（无头自测用）----
+
+    /// <summary>测试辅助：当前音符列表（只读）。</summary>
+    public IReadOnlyList<PianoNote> NotesForTest => _notes;
+
+    /// <summary>测试辅助：当前音源路径。</summary>
+    public string? OtoPathForTest => _otoPath;
+
+    /// <summary>测试辅助：钢琴卷帘控件。</summary>
+    public PianoRoll RollForTest => Roll;
+
+    /// <summary>测试辅助：直接保存 .cvproj 到指定路径（绕过文件选择器）。</summary>
+    public void SaveProjectForTest(string path)
+    {
+        WriteProject(path);
+        _projectPath = path;
+        RecentProjects.Add(path);
+    }
+
+    /// <summary>测试辅助：是否处于编辑界面。</summary>
+    public bool InEditorForTest => Editor.IsVisible;
+
+    /// <summary>测试辅助：状态栏文字。</summary>
+    public string StatusForTest => StatusText.Text ?? string.Empty;
+
+    /// <summary>测试辅助：新建工程（等同首页「创建新作品」）。</summary>
+    public void NewProjectForTest() => OnNewProject();
+
+    /// <summary>测试辅助：按当前内存音符导出 WAV 到指定路径（绕过文件选择器）。</summary>
+    public (float Peak, double Seconds) ExportWavForTest(string path)
+    {
+        if (_otoPath is null || _voiceDir is null)
+        {
+            throw new InvalidOperationException("没有音源路径");
+        }
+        var notes = BuildNoteData();
+        var tempo = (float)Roll.Tempo;
+        return RenderToWav(path, notes, tempo, _otoPath, _voiceDir);
+    }
+
+    /// <summary>测试辅助：给当前选中的音符填歌词（等同批量歌词对话框确认后）。</summary>
+    public int FillLyricsForTest(string[] syllables)
+    {
+        var targets = _notes.Where(n => !n.Lyric.Equals("R", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(n => n.StartTick).ToList();
+        var written = 0;
+        foreach (var note in targets)
+        {
+            if (written >= syllables.Length)
+            {
+                break;
+            }
+            note.Lyric = syllables[written++];
+        }
+        Roll.InvalidateVisual();
+        InvalidateRender();
+        _dirty = true;
+        UpdateHeaderInfo();
+        return written;
+    }
+
+    private async void OnLyricsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         try
         {
@@ -1120,8 +1251,9 @@ public partial class MainView : UserControl
                 }
             }
             _voiceDir = _otoPath is null ? null : System.IO.Path.GetDirectoryName(_otoPath);
-            _rendered?.Dispose();
-            _rendered = null;
+            _projectPath = null;   // 打开的是 UST，别把之后的「保存工程」写进上一个 cvproj
+            InvalidateRender();
+            Roll.ClearHistory();
             Roll.FitToNotes();
             UpdateHeaderInfo();
             // 只在确实缺音源时提示，正常加载不刷状态栏

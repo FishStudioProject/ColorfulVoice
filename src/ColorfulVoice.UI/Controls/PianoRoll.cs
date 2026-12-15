@@ -1212,6 +1212,19 @@ public sealed class PianoRoll : Control
     /// <summary>粘贴剪贴板内容（等同 Ctrl+V）。</summary>
     public void PasteForUi() => Paste();
 
+    /// <summary>
+    /// 清空撤销 / 重做栈。打开新工程、新建工程、切换音源后必须调用：
+    /// 否则在新工程里按撤销会「恢复」出上一个工程的音符。
+    /// </summary>
+    public void ClearHistory()
+    {
+        _undo.Clear();
+        _redo.Clear();
+        _selection.Clear();
+        Selected = null;
+        _clipboard.Clear();
+    }
+
     /// <summary>当前是否有可撤销 / 可重做的步骤（工具栏据此启用按钮）。</summary>
     public bool CanUndo => _undo.Count > 0;
 
@@ -1352,6 +1365,8 @@ public sealed class PianoRoll : Control
         }
         _clipboard = _selection.Select(n => n.Clone()).ToList();
         Selected = _selection.LastOrDefault();
+        // 粘贴出来的音符可能和已有音符重叠——同样要保证同一时刻只有一个音在唱
+        ResolveOverlaps();
         NotesChanged?.Invoke();
         InvalidateVisual();
     }

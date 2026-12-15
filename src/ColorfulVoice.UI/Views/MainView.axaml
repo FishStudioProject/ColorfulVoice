@@ -89,6 +89,7 @@
               <Separator />
               <MenuItem Header="音源管理…" Click="OnBankClick" />
               <MenuItem Header="填写歌词…" Click="OnLyricsClick" />
+              <MenuItem Header="速度（BPM）…" Click="OnTempoClick" />
               <MenuItem Header="呼吸音（br）" ToggleType="CheckBox" Click="OnBreathToggle" />
               <MenuItem Header="导出 UST" Click="OnSaveClick" />
               <MenuItem Header="导出 WAV…" Click="OnExportWavClick" />

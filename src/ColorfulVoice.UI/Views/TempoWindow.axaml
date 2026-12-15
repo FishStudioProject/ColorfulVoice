@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ColorfulVoice.Views.TempoWindow"
+             FontFamily="{StaticResource DefaultFontFamily}">
+  <StackPanel Margin="20" Spacing="12">
+    <StackPanel Spacing="4">
+      <TextBlock Text="速度（BPM）" FontSize="18" FontWeight="SemiBold" Foreground="#15151C" />
+      <TextBlock Text="整首歌的 Tempo；改完音符位置不变，播放与导出的时长跟着变。"
+                 Foreground="#6E6E7A" FontSize="12" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel Spacing="4">
+      <TextBlock Text="BPM（20–300）" Foreground="#6E6E7A" FontSize="12" />
+      <NumericUpDown x:Name="TempoBox" Minimum="20" Maximum="300" Increment="1" FormatString="0.0" />
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <arc:Button Content="取消" Click="OnCancel" Variant="Ghost" />
+      <arc:Button Content="确定" Click="OnOk" Variant="Primary" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

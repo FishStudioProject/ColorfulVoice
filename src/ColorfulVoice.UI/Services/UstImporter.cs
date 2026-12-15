@@ -48,7 +48,9 @@ public static class UstImporter
         Directory.CreateDirectory(temp);
         try
         {
-            ZipFile.ExtractToDirectory(localPath, temp, overwriteFiles: true);
+            // 用 ZipExtractor：日文 UST 包的条目名多为 Shift-JIS 且未设 UTF-8 标志，
+            // ZipFile.ExtractToDirectory 会按 CP437 解成乱码，里面的文件名全废。
+            ZipExtractor.ExtractTo(localPath, temp);
             foreach (var junk in Directory.EnumerateFileSystemEntries(temp, "__MACOSX", SearchOption.AllDirectories).ToList())
             {
                 Directory.Delete(junk, true);
