@@ -1158,6 +1158,9 @@ public partial class MainView : UserControl
                 note.Lyric = dialog.Syllables[written++];
             }
             Roll.InvalidateVisual();
+            InvalidateRender();   // 歌词变了，旧渲染结果作废
+            _dirty = true;
+            UpdateHeaderInfo();
             StatusText.Text = $"已填入 {written} 个音符的歌词";
         }
         catch (Exception ex)
@@ -1221,6 +1224,7 @@ public partial class MainView : UserControl
             }
             _voiceDir = _otoPath is null ? null : System.IO.Path.GetDirectoryName(_otoPath);
             _projectPath = null;   // 打开的是 UST，别把之后的「保存工程」写进上一个 cvproj
+            _dirty = false;
             InvalidateRender();
             Roll.ClearHistory();
             Roll.FitToNotes();
