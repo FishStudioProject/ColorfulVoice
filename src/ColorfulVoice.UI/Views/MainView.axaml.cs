@@ -694,20 +694,7 @@ public partial class MainView : UserControl
 
     /// <summary>把当前内存里的音符转成引擎输入（保存与试听共用）。</summary>
     private List<UstNoteData> BuildNoteData() =>
-        _notes
-            .OrderBy(n => n.StartTick)
-            .Select(n => new UstNoteData
-            {
-                StartTick = (uint)n.StartTick,
-                LengthTicks = (uint)n.LengthTicks,
-                NoteNum = n.NoteNum,
-                Lyric = n.Lyric,
-                IsRest = n.Lyric == "R",
-                Extras = WithVelocity(
-                    PitchCurve.ReplaceLines(_extras.GetValueOrDefault(n.Id, string.Empty), n.Curve),
-                    n.Velocity, n.VibratoDepth, n.VibratoPeriod),
-            })
-            .ToList();
+        Services.NoteDataBuilder.Build(_notes, _extras);
 
     /// <summary>渲染版本号：每次编辑递增，用来丢弃过期的后台渲染结果。</summary>
     private int _renderVersion;
@@ -918,24 +905,6 @@ public partial class MainView : UserControl
     }
 
     /// <summary>把 Velocity 写进 UST 附加行（去掉旧的同名行，避免重复）。</summary>
-    private static string WithVelocity(string extras, int velocity, double vibratoDepth, double vibratoPeriod)
-    {
-        var lines = extras
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Where(l => !l.TrimStart().StartsWith("Velocity=", StringComparison.OrdinalIgnoreCase)
-                        && !l.TrimStart().StartsWith("VBR=", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        if (velocity != 100)
-        {
-            lines.Add($"Velocity={velocity}");
-        }
-        if (vibratoDepth > 0)
-        {
-            // VBR=length,period,depth,in,out,shift,drift
-            lines.Add($"VBR={vibratoPeriod:0},{vibratoPeriod:0},{vibratoDepth:0},20,20,0,0");
-        }
-        return string.Join("\n", lines);
-    }
 
     /// <summary>
     /// 音符属性（歌词 / 音高 / 时值 / 力度 / 颤音）。
