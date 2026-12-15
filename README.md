@@ -4,7 +4,7 @@
 
 - 导入 UTAU 音源（CV / VCV / CVVC），画音符、填歌词、调音高曲线，直接试听并导出 WAV。
 - 引擎与界面彻底分离：合成引擎 **NanoFish** 是纯 Rust 库，界面 **ColorfulVoice** 是 Avalonia / C#。
-- 开源，AGPL-3.0。
+- 开源：宿主 **AGPL-3.0**，引擎 **LGPL-3.0-or-later**。
 
 ![编辑器](docs/editor-current.png)
 
@@ -153,6 +153,7 @@ dotnet run -c Release --project tests/ColorfulVoice.Headless -- docs/editor-curr
 
 ## 许可证
 
-**AGPL-3.0-or-later**，见 [LICENSE](LICENSE)。引擎仓库 [NanoFish](https://github.com/FishStudioProject/NanoFish) 同许可证。
+- **ColorfulVoice**（本仓库）：**AGPL-3.0-or-later**，见 [LICENSE](LICENSE)。
+- **NanoFish**（引擎仓库 [FishStudioProject/NanoFish](https://github.com/FishStudioProject/NanoFish)）：**LGPL-3.0-or-later**。
 
-可以自由使用、修改、分发；如果把它作为网络服务提供给他人，必须公开你修改后的源码。想用在闭源商业产品里请联系作者另谈授权。
+可以自由使用、修改、分发。如果把它作为网络服务提供给他人，必须公开你修改后的源码。想用在闭源商业产品里请联系作者另谈授权。
