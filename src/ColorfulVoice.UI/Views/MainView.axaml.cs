@@ -289,6 +289,9 @@ public partial class MainView : UserControl
         {
             return;
         }
+        // 离开编辑器要停掉试听：早先只切可见性，播放器还在后台放，
+        // 回到主页/更多页时音乐继续响。
+        StopPlayback();
         if (TabBar is not null)
         {
             TabBar.SelectedIndex = 1;
@@ -305,6 +308,7 @@ public partial class MainView : UserControl
         {
             return; // XAML 初始化期间字段尚未赋值
         }
+        StopPlayback();   // 回主页时停止试听（播放头也复位）
         if (TabBar is not null)
         {
             TabBar.SelectedIndex = 0;
@@ -317,6 +321,7 @@ public partial class MainView : UserControl
 
     private void ShowEditor()
     {
+        StopPlayback();
         if (TabBar is not null)
         {
             TabBar.IsVisible = false;
@@ -732,10 +737,18 @@ public partial class MainView : UserControl
 
     private bool _rendering;
 
+    /// <summary>
+    /// 播放请求代次：每次 StopPlayback 递增。
+    /// 用于丢弃「按播放后立刻离开编辑器」时后台渲染完成的结果——
+    /// 否则渲染结束会把播放器起起来，用户已经在主页了却听见声音。
+    /// </summary>
+    private int _playbackEpoch;
+
     private async Task RenderAndPlayAsync()
     {
         _rendering = true;
         var version = _renderVersion;
+        var epoch = _playbackEpoch;
         var notes = BuildNoteData();
         var tempo = (float)Roll.Tempo;
         var oto = _otoPath!;
@@ -777,6 +790,12 @@ public partial class MainView : UserControl
             {
                 buffer.Dispose();
                 StatusText.Text = "音符已变化，请再按一次播放";
+                return;
+            }
+            // 渲染期间用户已离开编辑器（回主页 / 切更多页）：不要再起播放
+            if (epoch != _playbackEpoch)
+            {
+                buffer.Dispose();
                 return;
             }
 
@@ -844,6 +863,7 @@ public partial class MainView : UserControl
 
     private void StopPlayback()
     {
+        _playbackEpoch++;
         _playTimer.Stop();
         _player?.Dispose();
         _player = null;
@@ -1084,6 +1104,18 @@ public partial class MainView : UserControl
 
     /// <summary>测试辅助：当前音源路径。</summary>
     public string? OtoPathForTest => _otoPath;
+
+    /// <summary>测试辅助：是否正在播放试听。</summary>
+    public bool IsPlayingForTest => _player is { IsPlaying: true };
+
+    /// <summary>测试辅助：等同按播放按钮（异步渲染，需要 RunJobs 推进）。</summary>
+    public void PlayForTest() => TogglePlayback();
+
+    /// <summary>测试辅助：切到主页。</summary>
+    public void ShowHomeForTest() => ShowHome();
+
+    /// <summary>测试辅助：切到更多页。</summary>
+    public void ShowMoreForTest() => ShowMore();
 
     /// <summary>测试辅助：钢琴卷帘控件。</summary>
     public PianoRoll RollForTest => Roll;

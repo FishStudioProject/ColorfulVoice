@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
@@ -257,6 +258,28 @@ public static class VoicebankStore
         }
     }
 
+    /// <summary>按 UTF-8 读文本，失败则回退 Shift-JIS（UTAU 音源的 oto.ini / character.txt 多为 Shift-JIS）。</summary>
+    public static string[] ReadTextLines(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3)
+                .Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        }
+        try
+        {
+            return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes)
+                .Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        }
+        catch (DecoderFallbackException)
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding(932).GetString(bytes)
+                .Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        }
+    }
+
     /// <summary>检查 oto 里引用的 wav 是否存在，返回 (缺失数, 示例)。</summary>
     public static (int Missing, string? Example) CheckSamples(InstalledBank bank)
     {
@@ -273,7 +296,9 @@ public static class VoicebankStore
         string? example = null;
         try
         {
-            foreach (var line in File.ReadAllLines(bank.OtoPath))
+            // 不能用 File.ReadAllLines：它按 UTF-8 读，Shift-JIS 的 oto.ini 会解成乱码，
+            // 于是 319 个别名全部被判成「采样缺失 319/319」（TETO 实测）。
+            foreach (var line in ReadTextLines(bank.OtoPath))
             {
                 var idx = line.IndexOf('=');
                 if (idx <= 0)
@@ -305,7 +330,7 @@ public static class VoicebankStore
         {
             return null;
         }
-        foreach (var line in File.ReadAllLines(path))
+        foreach (var line in ReadTextLines(path))
         {
             if (line.StartsWith("name", StringComparison.OrdinalIgnoreCase))
             {

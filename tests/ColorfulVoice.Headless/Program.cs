@@ -253,7 +253,27 @@ if (args.Contains("--bank-store-test"))
                       $"别名={otoCandidates[0].Aliases} 正确={pickedIsMain}");
     Directory.Delete(multi, true);
 
-    var ok = gone && bank.AliasCount == 2 && missing == 1 && pickedIsMain;
+    // Shift-JIS 的 oto.ini / character.txt：早先 CheckSamples 用 File.ReadAllLines（按 UTF-8 读），
+    // 日文音源的别名行全变乱码，319 个别名被报成「采样缺失 319/319」。
+    var sjis = Path.Combine(Path.GetTempPath(), "cv-bank-sjis-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(sjis);
+    System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+    var sjisEnc = System.Text.Encoding.GetEncoding(932);
+    // 行：_あ.wav=あ,24,56,73,5,20  /  _い.wav=い,32,59,51,8,20
+    File.WriteAllBytes(Path.Combine(sjis, "oto.ini"), sjisEnc.GetBytes(
+        "_あ.wav=あ,24,56,73,5,20\r\n_い.wav=い,32,59,51,8,20\r\n"));
+    File.WriteAllBytes(Path.Combine(sjis, "_あ.wav"), new byte[64]);
+    File.WriteAllBytes(Path.Combine(sjis, "_い.wav"), new byte[64]);
+    File.WriteAllBytes(Path.Combine(sjis, "character.txt"), sjisEnc.GetBytes("name=重音テスト\n"));
+    var sjisBank = ColorfulVoice.Services.VoicebankStore.InstallDirectory(sjis, "sjis");
+    var (sjisMissing, sjisExample) = ColorfulVoice.Services.VoicebankStore.CheckSamples(sjisBank);
+    var sjisNameOk = sjisBank.Name == "重音テスト";
+    Console.WriteLine($"Shift-JIS 音源: 别名={sjisBank.AliasCount} 缺失={sjisMissing}/{sjisBank.AliasCount} 名称={sjisBank.Name}");
+    ColorfulVoice.Services.VoicebankStore.Remove(sjisBank.Id);
+    Directory.Delete(sjis, true);
+
+    var ok = gone && bank.AliasCount == 2 && missing == 1 && pickedIsMain
+             && sjisBank.AliasCount == 2 && sjisMissing == 0 && sjisNameOk;
     Console.WriteLine(ok ? "音源库自检通过" : "音源库自检失败");
     return ok ? 0 : 1;
 }
@@ -502,6 +522,30 @@ static int FlowTest()
     Check(view.NotesForTest.Count == 2, $"重新打开工程音符数恢复（{view.NotesForTest.Count}）");
     Check(Math.Abs(view.TempoForTest - 150) < 0.01, $"速度恢复（{view.TempoForTest}）");
     Check(view.NotesForTest[0].Lyric == "a" && view.NotesForTest[1].Lyric == "i", "歌词恢复");
+
+    // 6.5) 离开编辑器（回主页 / 去更多页）要停掉试听。
+    //      早先 ShowHome/ShowMore 只切可见性，播放器还在后台放。
+    view.NewProjectForTest();
+    Dispatcher.UIThread.RunJobs();
+    roll = view.RollForTest;
+    roll.Tempo = 120;
+    roll.SimulateDrawNote(roll.TickToXForTest(0), roll.NoteToYForTest(60), roll.TickToXForTest(480), roll.NoteToYForTest(60));
+    view.PlayForTest();
+    Dispatcher.UIThread.RunJobs();
+    Check(view.IsPlayingForTest, "开始试听后处于播放状态");
+    view.ShowHomeForTest();
+    Dispatcher.UIThread.RunJobs();
+    Check(!view.IsPlayingForTest, "回到主页后停止播放");
+    view.NewProjectForTest();
+    Dispatcher.UIThread.RunJobs();
+    roll = view.RollForTest;
+    roll.Tempo = 120;
+    roll.SimulateDrawNote(roll.TickToXForTest(0), roll.NoteToYForTest(60), roll.TickToXForTest(480), roll.NoteToYForTest(60));
+    view.PlayForTest();
+    Dispatcher.UIThread.RunJobs();
+    view.ShowMoreForTest();
+    Dispatcher.UIThread.RunJobs();
+    Check(!view.IsPlayingForTest, "切到更多页后停止播放");
 
     // 7) 撤销栈隔离：打开工程后按撤销不能把上一个工程的音符恢复出来
     view.NewProjectForTest();
