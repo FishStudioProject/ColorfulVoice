@@ -12,25 +12,24 @@ public sealed class NanoFishException : Exception
 }
 
 /// <summary>
-/// 对 NanoFish C ABI 的薄封装。
+/// 安装 <c>NANOFISH_LIB</c> 解析器。放在 <see cref="NativeMethods"/> 的静态构造里调用，
+/// 保证无论从哪个类进入（NanoFish / UstLoader / OtoLoader / Voicebank / AudioPlayback）都会先装上。
 /// 加载顺序：环境变量 <c>NANOFISH_LIB</c> → 程序目录 → 系统默认搜索路径。
 /// </summary>
-public static class NanoFish
+internal static class NativeFishResolver
 {
-    private static int _resolverInstalled;
+    private static int _installed;
 
-    static NanoFish() => EnsureResolver();
-
-    private static void EnsureResolver()
+    internal static void Ensure()
     {
-        if (Interlocked.Exchange(ref _resolverInstalled, 1) != 0)
+        if (Interlocked.Exchange(ref _installed, 1) != 0)
         {
             return;
         }
 
         try
         {
-            NativeLibrary.SetDllImportResolver(typeof(NanoFish).Assembly, Resolve);
+            NativeLibrary.SetDllImportResolver(typeof(NativeFishResolver).Assembly, Resolve);
         }
         catch (InvalidOperationException)
         {
@@ -60,8 +59,15 @@ public static class NanoFish
         }
         return NativeLibrary.TryLoad(path, out var handle) ? handle : null;
     }
+}
 
+/// <summary>对 NanoFish C ABI 的薄封装。</summary>
+public static class NanoFish
+{
     /// <summary>引擎版本号，例如 <c>0.1.0</c>。</summary>
+    public static string Version =>
+        Marshal.PtrToStringUTF8(NativeMethods.nanofish_version()) ?? string.Empty;
+
     /// <summary>进度回调（C# 侧），参数为 (已处理, 总数)。</summary>
     public static Action<int, int>? ProgressHandler { get; set; }
 
@@ -102,7 +108,7 @@ public static class NanoFish
         {
             if (!string.IsNullOrWhiteSpace(alias))
             {
-                ptr = Marshal.StringToHGlobalAnsi(alias);
+                ptr = Marshal.StringToCoTaskMemUTF8(alias);
             }
             NativeMethods.nanofish_set_breath_alias(ptr);
         }
@@ -110,7 +116,7 @@ public static class NanoFish
         {
             if (ptr != IntPtr.Zero)
             {
-                Marshal.FreeHGlobal(ptr);
+                Marshal.FreeCoTaskMem(ptr);
             }
         }
     }
@@ -121,12 +127,10 @@ public static class NanoFish
         get
         {
             var ptr = NativeMethods.nanofish_last_warnings();
-            return ptr == IntPtr.Zero ? string.Empty : Marshal.PtrToStringAnsi(ptr) ?? string.Empty;
+            // 警告是 UTF-8 中文：用 PtrToStringAnsi 在 Windows 中文系统上会按 GBK 解成乱码
+            return ptr == IntPtr.Zero ? string.Empty : Marshal.PtrToStringUTF8(ptr) ?? string.Empty;
         }
     }
-
-    public static string Version =>
-        Marshal.PtrToStringUTF8(NativeMethods.nanofish_version()) ?? string.Empty;
 
     /// <summary>当前线程最近一次 FFI 调用的错误描述。</summary>
     public static string LastError =>
@@ -224,6 +228,12 @@ public sealed class AudioBuffer : IDisposable
         return NativeMethods.nanofish_rms(_native.Data, _native.Len);
     }
 
+    /// <summary>非托管数据指针（测试用来验证 Span 确实指向引擎内存）。</summary>
+    public IntPtr DataPointer => _native.Data;
+
+    /// <summary>调用方忘 Dispose 时兜底，避免静默泄漏非托管内存。</summary>
+    ~AudioBuffer() => Dispose();
+
     public void Dispose()
     {
         if (_disposed)
@@ -232,6 +242,7 @@ public sealed class AudioBuffer : IDisposable
         }
 
         _disposed = true;
+        GC.SuppressFinalize(this);
         GC.RemoveMemoryPressure(checked((long)_native.Len * sizeof(float)));
         NativeMethods.nanofish_free_audio(ref _native); // Rust 端把结构体清零
         _native = default;

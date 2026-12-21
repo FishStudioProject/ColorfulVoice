@@ -618,6 +618,12 @@ public partial class MainView : UserControl
             StatusText.Text = "没有音源，无法导出（先在「更多 → 音源管理」安装音源）";
             return;
         }
+        if (_rendering)
+        {
+            StatusText.Text = "正在渲染，请稍候再导出";
+            return;
+        }
+        _rendering = true;
         try
         {
             var name = _ustPath is null
@@ -634,7 +640,9 @@ public partial class MainView : UserControl
                 return;
             }
 
-            var temp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "colorfulvoice-export.wav");
+            // 每次导出用独立临时文件，避免并发/重入时互相覆盖
+            var temp = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(), $"colorfulvoice-export-{Guid.NewGuid():N}.wav");
             var oto = _otoPath;
             var voiceDir = _voiceDir;
 
@@ -642,15 +650,7 @@ public partial class MainView : UserControl
             RenderProgress.Value = 0;
             RenderProgress.IsVisible = true;
             StatusText.Text = "导出中…";
-            NanoFish.Interop.NanoFish.SetProgressHandler((done, total) =>
-            {
-                var ratio = total <= 0 ? 1.0 : (double)done / total;
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                {
-                    RenderProgress.Value = ratio;
-                    StatusText.Text = $"导出中… {(int)(ratio * 100)}%";
-                });
-            });
+            SetProgressThrottled("导出中…");
 
             // 音符列表属于 UI 线程：先在 UI 线程取快照，后台任务只碰快照
             var exportNotes = BuildNoteData();
@@ -678,6 +678,10 @@ public partial class MainView : UserControl
         {
             RenderProgress.IsVisible = false;
             StatusText.Text = $"导出失败：{ex.Message}";
+        }
+        finally
+        {
+            _rendering = false;
         }
     }
 
@@ -746,6 +750,26 @@ public partial class MainView : UserControl
     /// </summary>
     private int _playbackEpoch;
 
+    /// <summary>进度回调按整数百分比节流：每 1% 才 Post 一次，避免上千个音符压垮 UI 队列。</summary>
+    private void SetProgressThrottled(string prefix)
+    {
+        var last = -1;
+        NanoFish.Interop.NanoFish.SetProgressHandler((done, total) =>
+        {
+            var percent = total <= 0 ? 100 : (int)(done * 100L / total);
+            if (percent == last)
+            {
+                return;
+            }
+            last = percent;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                RenderProgress.Value = percent / 100.0;
+                StatusText.Text = $"{prefix} {percent}%";
+            });
+        });
+    }
+
     private async Task RenderAndPlayAsync()
     {
         _rendering = true;
@@ -761,15 +785,7 @@ public partial class MainView : UserControl
         StatusText.Text = "渲染中…";
 
         // 进度回调在引擎线程里同步触发，必须切回 UI 线程改控件
-        NanoFish.Interop.NanoFish.SetProgressHandler((done, total) =>
-        {
-            var ratio = total <= 0 ? 1.0 : (double)done / total;
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                RenderProgress.Value = ratio;
-                StatusText.Text = $"渲染中… {(int)(ratio * 100)}%";
-            });
-        });
+        SetProgressThrottled("渲染中…");
 
         try
         {
@@ -805,7 +821,7 @@ public partial class MainView : UserControl
             _rendered = buffer;
 
             _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
-            _player.Load(_rendered.Samples);
+            _player.Load(_rendered);   // 零拷贝：直接推引擎缓冲区
             _player.Start();
             _playTimer.Start();
             SetPlayingChrome(true);
@@ -853,7 +869,7 @@ public partial class MainView : UserControl
                 // 循环：重建播放器从头开始（PCM 已在内存里，不必重新渲染）
                 _player.Dispose();
                 _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
-                _player.Load(_rendered.Samples);
+                _player.Load(_rendered);   // 零拷贝
                 _player.Start();
                 Roll.Seek(0);
                 return;

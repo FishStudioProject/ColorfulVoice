@@ -82,18 +82,38 @@ public sealed class Voicebank : IDisposable
     }
 
     /// <summary>按音素器解析当前歌词；没有匹配时返回 null。</summary>
-    public string? Resolve(string? previousLyric, string lyric)
+    public string? Resolve(string? previousLyric, string lyric) =>
+        TryResolve(previousLyric, lyric, out var alias) ? alias : null;
+
+    /// <summary>
+    /// 按音素器解析歌词。返回 false 时 <paramref name="bufferTooSmall"/> 区分
+    /// 「无匹配」（false）与「缓冲区不足」（true，引擎返回码 2）。
+    /// </summary>
+    public bool TryResolve(string? previousLyric, string lyric, out string? alias, out bool bufferTooSmall)
     {
         ObjectDisposedException.ThrowIf(_handle == IntPtr.Zero, this);
+        alias = null;
+        bufferTooSmall = false;
         var buffer = new byte[256];
         var status = NativeMethods.nanofish_voicebank_resolve(
             _handle, previousLyric, lyric, buffer, (nuint)buffer.Length);
-        return status switch
+        switch (status)
         {
-            0 => Encoding.UTF8.GetString(buffer).TrimEnd('\0'),
-            1 => null,
-            _ => null,
-        };
+            case 0:
+                alias = Encoding.UTF8.GetString(buffer).TrimEnd('\0');
+                return true;
+            case 2:
+                bufferTooSmall = true;
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private bool TryResolve(string? previousLyric, string lyric, out string? alias)
+    {
+        var ok = TryResolve(previousLyric, lyric, out alias, out _);
+        return ok;
     }
 
     public void Dispose()

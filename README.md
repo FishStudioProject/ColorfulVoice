@@ -105,7 +105,7 @@ dotnet run -c Release --project src/ColorfulVoice.App
 - 音高曲线点还不能增删、不能切换 s/r/j 形状、不能跨音符延续。
 - 表情声源引擎已支持，界面未接。
 - 没有插件系统、批量渲染、崩溃恢复。
-- Android 端尚未在真机验证。
+- Android 端可构建、可启动（miniaudio 播放路径已接通），但尚未在真机完整验证试听音质。
 
 ## 技术栈
 

@@ -43,7 +43,7 @@ DOTNET_ROOT=/opt/dotnet10 dotnet publish -c Release -f net10.0-android \
   -p:RunAOTCompilation=false -p:AndroidEnableProfiledAot=false
 ```
 
-UI 栈：**Avalonia 12.1.6 + TKCode.Arc 1.3.0**（替代 SukiUI），minSdk 23。
+UI 栈：**Avalonia 12.2.0 + TKCode.Arc 1.3.2**（替代 SukiUI），minSdk 23。
 
 包名：`com.colorfulvoice.app`（旧包名 `com.novavoice.colorfulvoice` 需卸载）。
 详见 [android-ondevice.md](android-ondevice.md)。
@@ -63,7 +63,7 @@ UI 栈：**Avalonia 12.1.6 + TKCode.Arc 1.3.0**（替代 SukiUI），minSdk 23�
 
 ## 5. 已知问题
 
-1. **试听音质**：手机端播放已接通（miniaudio AAudio/OpenSL），但存在“鬼畜/断续”待定位，
+1. **试听音质**：手机端播放路径已接通（miniaudio AAudio/OpenSL），尚未在真机验证，存在“鬼畜/断续”待定位，
    需要区分是缓冲欠载还是 WSOLA 颗粒感。
 2. **导出 WAV**：走同一渲染路径，波形读不到时会输出静音；已把渲染统计/警告显示到状态栏。
 3. **音源导入**：Android SAF 目录枚举不稳定，提供 zip 导入兜底；采样缺失数量会显示在音源管理器。

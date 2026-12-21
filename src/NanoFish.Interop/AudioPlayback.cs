@@ -10,6 +10,8 @@ public sealed class AudioPlayback : IDisposable
 {
     private IntPtr _player;
     private float[] _samples = Array.Empty<float>();
+    /// <summary>直接引用引擎缓冲区（不复制 PCM）；为 null 时用 <see cref="_samples"/>。</summary>
+    private AudioBuffer? _buffer;
     private int _cursor;
     private bool _disposed;
 
@@ -43,8 +45,22 @@ public sealed class AudioPlayback : IDisposable
     public void Load(ReadOnlySpan<float> samples)
     {
         _samples = samples.ToArray();
+        _buffer = null;
         _cursor = 0;
     }
+
+    /// <summary>
+    /// 直接播放引擎分配的缓冲区（零拷贝）。
+    /// 调用方必须保证在播放/释放播放器之前不 Dispose 该缓冲区。
+    /// </summary>
+    public void Load(AudioBuffer buffer)
+    {
+        _buffer = buffer ?? throw new ArgumentNullException(nameof(buffer));
+        _samples = Array.Empty<float>();
+        _cursor = 0;
+    }
+
+    private int TotalSamples => _buffer?.Length ?? _samples.Length;
 
     public void Start()
     {
@@ -73,19 +89,36 @@ public sealed class AudioPlayback : IDisposable
     /// <summary>补充环形缓冲，由 UI 定时器周期调用。</summary>
     public void Pump()
     {
-        if (_disposed || _cursor >= _samples.Length)
+        var total = TotalSamples;
+        if (_disposed || _cursor >= total)
         {
             return;
         }
         // 每次补 1 秒，UI 定时器偶尔抖动也不会断流
-        var chunk = Math.Min(SampleRate, _samples.Length - _cursor);
+        var chunk = Math.Min(SampleRate, total - _cursor);
         if (_pushBuffer.Length < chunk)
         {
             _pushBuffer = new float[chunk];
         }
         // 音量在推送时应用：改动音量对正在播放的片段也生效
         var gain = Gain;
-        if (Math.Abs(gain - 1f) < 1e-4)
+        var unity = Math.Abs(gain - 1f) < 1e-4;
+        if (_buffer is not null)
+        {
+            var span = _buffer.Samples;
+            if (unity)
+            {
+                span.Slice(_cursor, chunk).CopyTo(_pushBuffer);
+            }
+            else
+            {
+                for (var i = 0; i < chunk; i++)
+                {
+                    _pushBuffer[i] = span[_cursor + i] * gain;
+                }
+            }
+        }
+        else if (unity)
         {
             Array.Copy(_samples, _cursor, _pushBuffer, 0, chunk);
         }
@@ -106,7 +139,7 @@ public sealed class AudioPlayback : IDisposable
         }
     }
 
-    public bool Finished => _cursor >= _samples.Length && QueuedFrames == 0;
+    public bool Finished => _cursor >= TotalSamples && QueuedFrames == 0;
 
     public void Dispose()
     {

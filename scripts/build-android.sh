@@ -26,14 +26,16 @@ MSG
   exit 1
 fi
 
-echo "==> 交叉编译 Rust 引擎 (arm64-v8a)"
-cargo ndk -t arm64-v8a -o "$ROOT/src/ColorfulVoice.Android/lib/arm64-v8a" \
-  build --release --manifest-path "$NANOFISH/Cargo.toml"
+echo "==> 交叉编译 Rust 引擎 (arm64-v8a，含 audio)"
+# 统一走 NanoFish 自己的脚本：--no-default-features + 显式 --audio，
+# 不要在这里另写一套 cargo ndk（两边约定会分叉）。
+bash "$NANOFISH/scripts/build-android-engine.sh" --audio
 
 echo "==> 发布 APK"
 "$DOTNET" publish "$ROOT/src/ColorfulVoice.Android/ColorfulVoice.Android.csproj" \
-  -c Release -f net8.0-android \
+  -c Release -f net10.0-android \
   -p:AndroidSdkDirectory="$ANDROID_HOME" \
-  -p:AndroidNdkDirectory="$ANDROID_HOME/ndk/$NDK_VERSION"
+  -p:AndroidNdkDirectory="$ANDROID_HOME/ndk/$NDK_VERSION" \
+  -p:RunAOTCompilation=false -p:AndroidEnableProfiledAot=false
 
-echo "APK 输出目录：bin/Release/net8.0-android/publish/"
+echo "APK 输出目录：bin/Release/net10.0-android/publish/"

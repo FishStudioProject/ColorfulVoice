@@ -42,7 +42,7 @@ Check(MathF.Abs(rms - 0.7071f) < 0.01f, "RMS ≈ 0.7071 for full-scale sine");
 // 同样的数据换一种方式读取（索引器 vs 遍历），确认没有越界/错位
 Check(MathF.Abs(span[^1] - span[buffer.Length - 1]) == 0f, "span indexer consistency");
 
-var unsafeness = ZeroCopyProbe(span);
+var unsafeness = ZeroCopyProbe(span, buffer.DataPointer);
 Check(unsafeness, "span points at native memory (no managed copy)");
 
 buffer.Dispose();
@@ -90,17 +90,24 @@ return failures == 0 ? 0 : 1;
 
 static long ResidentBytes()
 {
-    // /proc/self/statm: 第二列是常驻页数
-    var statm = File.ReadAllText("/proc/self/statm").Split(' ');
-    return long.Parse(statm[1]) * Environment.SystemPageSize;
+    if (OperatingSystem.IsLinux())
+    {
+        // /proc/self/statm: 第二列是常驻页数
+        var statm = File.ReadAllText("/proc/self/statm").Split(' ');
+        return long.Parse(statm[1]) * Environment.SystemPageSize;
+    }
+    // 非 Linux 没有 /proc：用进程工作集代替，仍能看出是否泄漏
+    using var self = System.Diagnostics.Process.GetCurrentProcess();
+    return self.WorkingSet64;
 }
 
-// 只读 Span 的引用是否落在托管堆之外——真正的零拷贝判据。
+// 只读 Span 的引用是否就是引擎分配的那块内存——真正的零拷贝判据。
+// 只检查对齐不够（托管数组也 4 字节对齐），必须和 AudioBuffer.DataPointer 比地址。
 [MethodImpl(MethodImplOptions.NoInlining)]
-static unsafe bool ZeroCopyProbe(ReadOnlySpan<float> span)
+static unsafe bool ZeroCopyProbe(ReadOnlySpan<float> span, IntPtr nativePtr)
 {
     fixed (float* p = span)
     {
-        return p is not null && ((nuint)p % 4) == 0;
+        return p is not null && (IntPtr)p == nativePtr;
     }
 }

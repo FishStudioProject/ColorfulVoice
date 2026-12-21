@@ -2,7 +2,13 @@ using System.Text;
 
 namespace NanoFish.Interop;
 
-/// <summary>把 PCM 写成 16-bit 单声道 WAV（导出试听用）。</summary>
+/// <summary>
+/// 把 PCM 写成 16-bit 单声道 WAV（导出试听用）。
+///
+/// 刻意不复用引擎的 <c>wav</c> 模块：宿主导出只需要一种最常见的格式（16-bit mono），
+/// 自己在托管侧写省一次 FFI 往返与临时缓冲区。引擎那边的 <c>wav</c> 模块负责**解码**
+/// （PCM 8/16/24/32、float32/64、A-law/μ-law），两边职责不同，不是重复实现。
+/// </summary>
 public static class WavWriter
 {
     public static void Save(string path, ReadOnlySpan<float> samples, int sampleRate)

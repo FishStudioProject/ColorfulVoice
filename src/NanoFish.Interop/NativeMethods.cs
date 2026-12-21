@@ -19,11 +19,17 @@ public enum NfStatus
     InvalidArgument = 1,
     NullPointer = 2,
     Io = 3,
+    Internal = 4,
 }
 
 internal static class NativeMethods
 {
     internal const string Lib = "nanofish";
+
+    // 解析器必须在任何入口（含 UstLoader / Voicebank / AudioPlayback）首次调用前装好，
+    // 不能挂在 NanoFish 的静态构造上——那些类不经过 NanoFish 就直接调 NativeMethods。
+    static NativeMethods() => NativeFishResolver.Ensure();
+
 
     [DllImport(Lib, EntryPoint = "nanofish_version", CallingConvention = CallingConvention.Cdecl)]
     internal static extern IntPtr nanofish_version();

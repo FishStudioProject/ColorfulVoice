@@ -6,6 +6,15 @@ using Avalonia.Threading;
 using ColorfulVoice;
 using ColorfulVoice.Controls;
 
+// 只走 UstLoader（不碰 NanoFish 类）：验证 NANOFISH_LIB 解析器在任意入口都已安装。
+if (args.Contains("--resolver-test"))
+{
+    var target = args[Array.IndexOf(args, "--resolver-test") + 1];
+    var doc = NanoFish.Interop.UstLoader.Load(target);
+    Console.WriteLine($"resolver OK: {doc.Notes.Count} 个音符");
+    return doc.Notes.Count > 0 ? 0 : 1;
+}
+
 // 无显示器环境下的 UI 验证：真 Skia 渲染一帧，存成 PNG。
 // 用法: dotnet run -c Release --project tests/ColorfulVoice.Headless -- out.png
 if (args.Contains("--flow-test"))
@@ -652,7 +661,8 @@ static int AudioTest()
 
     using var player = new NanoFish.Interop.AudioPlayback();
     Console.WriteLine($"后端: {(player.IsNullBackend ? "null（无声卡）" : "真实设备")}");
-    player.Load(buffer.Samples);
+    // 走零拷贝路径：直接播放引擎缓冲区，不再复制一份 PCM
+    player.Load(buffer);
     player.Start();
     Thread.Sleep(400);
     player.Pump();
