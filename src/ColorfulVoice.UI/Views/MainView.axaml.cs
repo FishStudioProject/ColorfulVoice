@@ -47,6 +47,8 @@ public partial class MainView : UserControl
         BuildDemoNotes();
         Roll.Notes = _notes;
         Roll.NoteCreated += _ => StatusText.Text = string.Empty;
+        // 卷帘里的空格键走宿主的真实试听（卷帘自己不再跑无声播放头）
+        Roll.PlayRequested += TogglePlayback;
         Roll.NotesChanged += () =>
         {
             InvalidateRender();
@@ -943,6 +945,8 @@ public partial class MainView : UserControl
             var dialog = new Views.NotePropertiesWindow(note);
             if (await ShowOverlayAsync(dialog, "音符属性"))
             {
+                // 属性窗可以把时值改长，可能盖住后面的音符：同一时刻只允许一个音在唱
+                Roll.ResolveOverlaps();
                 Roll.InvalidateVisual();
                 InvalidateRender();
                 _dirty = true;
@@ -1224,6 +1228,7 @@ public partial class MainView : UserControl
             foreach (var n in doc.Notes)
             {
                 _extras[id] = n.Extras;
+                var (vibDepth, vibPeriod) = Services.NoteDataBuilder.ParseVibrato(n.Extras);
                 _notes.Add(new PianoNote
                 {
                     Id = id++,
@@ -1231,6 +1236,9 @@ public partial class MainView : UserControl
                     LengthTicks = n.LengthTicks,
                     NoteNum = n.NoteNum,
                     Lyric = n.IsRest ? "R" : n.Lyric,
+                    Velocity = Services.NoteDataBuilder.ParseVelocity(n.Extras),
+                    VibratoDepth = vibDepth,
+                    VibratoPeriod = vibPeriod,
                     Curve = n.Curve?.Clone(),
                 });
             }

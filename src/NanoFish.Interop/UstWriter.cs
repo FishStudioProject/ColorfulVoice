@@ -39,7 +39,7 @@ public static class UstWriter
             {
                 var note = notes[i];
                 var lyric = Encoding.UTF8.GetBytes(note.Lyric);
-                var lyricLen = Math.Min(lyric.Length, 63);
+                var lyricLen = Utf8PrefixLength(lyric, 63);
                 for (var j = 0; j < lyricLen; j++)
                 {
                     native[i].Lyric[j] = lyric[j];
@@ -58,5 +58,26 @@ public static class UstWriter
         }
 
         return (native, blob.ToArray());
+    }
+
+    /// <summary>
+    /// 取 UTF-8 字节串在 max 字节内的最长合法前缀。
+    /// 直接按字节截会把多字节字符截半，Rust 侧 to_string_lossy 会读成 U+FFFD。
+    /// </summary>
+    public static int Utf8PrefixLengthForTest(byte[] bytes, int max) => Utf8PrefixLength(bytes, max);
+
+    internal static int Utf8PrefixLength(ReadOnlySpan<byte> bytes, int max)
+    {
+        if (bytes.Length <= max)
+        {
+            return bytes.Length;
+        }
+        var len = max;
+        // 回退到字符边界：跳过所有 10xxxxxx 续字节
+        while (len > 0 && (bytes[len] & 0xC0) == 0x80)
+        {
+            len--;
+        }
+        return len;
     }
 }

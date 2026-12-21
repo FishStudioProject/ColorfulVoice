@@ -288,6 +288,11 @@ if (args.Contains("--pitch-test"))
     return PitchTest();
 }
 
+if (args.Contains("--host-audit-test"))
+{
+    return HostAuditTest();
+}
+
 if (args.Contains("--save-test"))
 {
     return SaveTest();
@@ -969,4 +974,149 @@ static int FontTest()
     Console.WriteLine(cjkOk ? "中文回退 OK（全部命中 Noto Sans SC）" : "中文回退失败");
 
     return ok && cjkOk ? 0 : 1;
+}
+
+
+/// <summary>
+/// 宿主通查回归：VBR 字段语义、休止符判定、UST 力度/颤音回读、
+/// UTF-8 歌词截断、新音符 Id 同步、橡皮点音符即擦除、文本缓存按颜色区分。
+/// </summary>
+static int HostAuditTest()
+{
+    var failures = 0;
+    void Check(bool ok, string what)
+    {
+        Console.WriteLine($"  {(ok ? "ok  " : "FAIL")} {what}");
+        if (!ok) failures++;
+    }
+
+    // 1) VBR=length,period,depth,in,out,shift,drift：length 必须是百分比，不是 period
+    var vbr = ColorfulVoice.Services.NoteDataBuilder.WithVelocity("", 100, 35, 220);
+    Console.WriteLine($"  VBR 行: {vbr}");
+    var vbrFields = vbr.Trim().Split(',');
+    Check(vbr.StartsWith("VBR=") && vbrFields.Length == 7, "VBR 行 7 个字段");
+    Check(vbrFields[0] == "VBR=50" && vbrFields[1] == "220" && vbrFields[2] == "35",
+        $"length=50 period=220 depth=35（实际 {vbrFields[0]},{vbrFields[1]},{vbrFields[2]}）");
+
+    // 已有 VBR 的 length/in/out/shift/drift 要沿用，不能改一次属性就丢
+    var kept = ColorfulVoice.Services.NoteDataBuilder.WithVelocity(
+        "VBR=70,170,10,49,49,57.95,3\nFlags=g-5", 100, 40, 200);
+    var keptFields = kept.Split('\n').First(l => l.StartsWith("VBR=")).Split(',');
+    Check(keptFields[0] == "VBR=70" && keptFields[3] == "49" && keptFields[4] == "49"
+          && keptFields[5] == "58" && keptFields[6] == "3",
+        $"沿用原 VBR 形状（{string.Join(",", keptFields)}）");
+    Check(kept.Contains("Flags=g-5"), "其他 extras 原样保留");
+
+    // 旧版本写坏的 length=180 不能沿用
+    var clamped = ColorfulVoice.Services.NoteDataBuilder.WithVelocity("VBR=180,180,10,20,20,0,0", 100, 40, 200);
+    Check(clamped.Split(',')[0] == "VBR=100", $"越界 length 夹到 100（{clamped}）");
+
+    // 2) 休止符判定与卷帘一致：R / r / -
+    foreach (var rest in new[] { "R", "r", "-" })
+    {
+        var built = ColorfulVoice.Services.NoteDataBuilder.Build(
+            new[] { new PianoNote { Id = 0, StartTick = 0, LengthTicks = 480, NoteNum = 60, Lyric = rest } },
+            new Dictionary<int, string>());
+        Check(built[0].IsRest, $"歌词 {rest} 判为休止");
+    }
+    var normal = ColorfulVoice.Services.NoteDataBuilder.Build(
+        new[] { new PianoNote { Id = 0, StartTick = 0, LengthTicks = 480, NoteNum = 60, Lyric = "a" } },
+        new Dictionary<int, string>());
+    Check(!normal[0].IsRest, "歌词 a 不是休止");
+
+    // 3) UST 里的 Velocity / VBR 能读回编辑器
+    var extras = "Velocity=140\nVBR=50,220,35,20,20,0,0\nFlags=g-5";
+    Check(ColorfulVoice.Services.NoteDataBuilder.ParseVelocity(extras) == 140, "Velocity 回读 140");
+    var (depth, period) = ColorfulVoice.Services.NoteDataBuilder.ParseVibrato(extras);
+    Check(Math.Abs(depth - 35) < 0.01 && Math.Abs(period - 220) < 0.01,
+        $"VBR depth/period 回读 {depth}/{period}");
+    Check(ColorfulVoice.Services.NoteDataBuilder.ParseVelocity("") == 100, "无 Velocity 时默认 100");
+    var (d0, p0) = ColorfulVoice.Services.NoteDataBuilder.ParseVibrato("");
+    Check(d0 == 0 && Math.Abs(p0 - 180) < 0.01, "无 VBR 时默认 0/180");
+
+    // 4) 歌词按 UTF-8 字符边界截断，不产生半个字符
+    var threeByte = System.Text.Encoding.UTF8.GetBytes(new string('か', 25)); // 75 字节
+    var len3 = NanoFish.Interop.UstWriter.Utf8PrefixLengthForTest(threeByte, 63);
+    Check(len3 == 63 && threeByte[len3] != 0x80, $"3 字节字符截到 63 字节边界（{len3}）");
+    var fourChar = "\U0001D11E"; // 4 字节 UTF-8 字符
+    var fourByte = System.Text.Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat(fourChar, 20)));
+    var len4 = NanoFish.Interop.UstWriter.Utf8PrefixLengthForTest(fourByte, 63);
+    Check(len4 == 60 && fourByte[len4] != 0x80, $"4 字节字符截到 60 字节边界（{len4}）");
+    Check(System.Text.Encoding.UTF8.GetString(fourByte, 0, len4) == string.Concat(Enumerable.Repeat(fourChar, 15)),
+        "截断后解码没有 U+FFFD");
+
+    // 5) 新音符 Id 必须大于已有最大 Id（重开工程后不能撞车）
+    var loadedNotes = new List<PianoNote>
+    {
+        new() { Id = 0, StartTick = 0, LengthTicks = 480, NoteNum = 60, Lyric = "a" },
+        new() { Id = 1500, StartTick = 480, LengthTicks = 480, NoteNum = 62, Lyric = "i" },
+    };
+    var roll = new PianoRoll { Notes = loadedNotes, SnapTicks = 120 };
+    roll.Measure(new Avalonia.Size(1000, 600));
+    roll.Arrange(new Avalonia.Rect(0, 0, 1000, 600));
+    var drawn = roll.SimulateDrawNote(roll.TickToXForTest(1920), roll.NoteToYForTest(64),
+        roll.TickToXForTest(2400), roll.NoteToYForTest(64));
+    Check(drawn.Id > 1500, $"新音符 Id={drawn.Id} 大于已有最大 Id 1500");
+    Check(loadedNotes.Select(n => n.Id).Distinct().Count() == loadedNotes.Count,
+        "音符 Id 不重复");
+
+    // 6) 歌词文本缓存必须按颜色区分（选中/未选中两种颜色）
+    var brushA = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFFFFF"));
+    var brushB = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3A2A10"));
+    var c1 = roll.PrimeTextCacheForTest("か", 11, brushA);
+    var c2 = roll.PrimeTextCacheForTest("か", 11, brushB);
+    Check(c2 == c1 + 1, $"同歌词不同颜色各占一条缓存（{c1} -> {c2}）");
+    var c3 = roll.PrimeTextCacheForTest("か", 11, brushA);
+    Check(c3 == c2, "同歌词同颜色复用缓存");
+
+    // 7) 橡皮工具点在音符上：真实指针事件走的是擦除，不是移动
+    AppBuilder.Configure<App>()
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        .WithInterFont()
+        .With(ColorfulVoice.AppFonts.Options)
+        .UseArc(arc => arc
+            .UseArcControls()
+            .UseArcMobile()
+            .UseArcSpecial()
+            .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.Light)
+                .Accent(TKCode.Arc.ArcAccentPreset.Neutral)))
+        .SetupWithoutStarting();
+    var eraseNotes = new List<PianoNote>
+    {
+        new() { Id = 1, StartTick = 0, LengthTicks = 960, NoteNum = 60, Lyric = "a" },
+    };
+    var eraseRoll = new PianoRoll { Notes = eraseNotes, SnapTicks = 120, Tool = PianoRoll.EditTool.Eraser };
+    var win = new Avalonia.Controls.Window { Width = 1000, Height = 600, Content = eraseRoll };
+    win.Show();
+    Dispatcher.UIThread.RunJobs();
+    var startBefore = eraseNotes[0].StartTick;
+    var px = eraseRoll.TickToXForTest(480);
+    var py = eraseRoll.NoteToYForTest(60) + 8;
+    win.MouseDown(new Avalonia.Point(px, py), Avalonia.Input.MouseButton.Left, Avalonia.Input.RawInputModifiers.None);
+    win.MouseUp(new Avalonia.Point(px, py), Avalonia.Input.MouseButton.Left, Avalonia.Input.RawInputModifiers.None);
+    Dispatcher.UIThread.RunJobs();
+    Check(eraseNotes.Count == 0, $"橡皮点音符即擦除（剩 {eraseNotes.Count} 个）");
+    win.Close();
+
+    // 8) 空格键不启动卷帘自己的无声播放头，而是请求宿主试听
+    var spaceNotes = new List<PianoNote>
+    {
+        new() { Id = 1, StartTick = 0, LengthTicks = 480, NoteNum = 60, Lyric = "a" },
+    };
+    var spaceRoll = new PianoRoll { Notes = spaceNotes, SnapTicks = 120 };
+    var requested = 0;
+    spaceRoll.PlayRequested += () => requested++;
+    var win2 = new Avalonia.Controls.Window { Width = 1000, Height = 600, Content = spaceRoll };
+    win2.Show();
+    Dispatcher.UIThread.RunJobs();
+    spaceRoll.Focus();
+    win2.KeyPress(Avalonia.Input.Key.Space, Avalonia.Input.RawInputModifiers.None,
+        Avalonia.Input.PhysicalKey.Space, " ");
+    Dispatcher.UIThread.RunJobs();
+    Check(requested == 1, $"空格键触发 PlayRequested（{requested} 次）");
+    win2.Close();
+
+    Console.WriteLine(failures == 0 ? "宿主通查回归通过" : $"宿主通查回归失败（{failures} 项）");
+    return failures == 0 ? 0 : 1;
 }

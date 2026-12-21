@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Threading;
 using NanoFish.Interop;
 
 namespace ColorfulVoice.Controls;
@@ -132,8 +131,10 @@ public sealed class PianoRoll : Control
 
     public PianoRoll()
     {
-        _timer.Tick += OnTimerTick;
     }
+
+    /// <summary>空格键请求开始/停止试听；宿主（MainView）订阅后走真正的音频播放。</summary>
+    public event Action? PlayRequested;
 
     static PianoRoll()
     {
@@ -145,7 +146,28 @@ public sealed class PianoRoll : Control
     public IReadOnlyList<PianoNote> Notes
     {
         get => GetValue(NotesProperty);
-        set => SetValue(NotesProperty, value);
+        set
+        {
+            SetValue(NotesProperty, value);
+            SyncNextId();
+        }
+    }
+
+    /// <summary>让新音符的 Id 大于现有最大 Id，避免重开工程后 Id 撞车（extras 串到别的音符上）。</summary>
+    private void SyncNextId()
+    {
+        var max = 999;
+        foreach (var n in Notes)
+        {
+            if (n.Id > max)
+            {
+                max = n.Id;
+            }
+        }
+        if (_nextId <= max)
+        {
+            _nextId = max + 1;
+        }
     }
 
     public PianoNote? Selected { get; private set; }
@@ -155,11 +177,6 @@ public sealed class PianoRoll : Control
 
     /// <summary>播放头位置（tick）。</summary>
     public long PlayheadTick { get; private set; }
-
-    public bool IsPlaying => _timer.IsEnabled;
-
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private DateTime _lastTick = DateTime.UtcNow;
 
     /// <summary>网格吸附粒度（tick）：默认 1/4 拍。</summary>
     public long SnapTicks
@@ -236,7 +253,7 @@ public sealed class PianoRoll : Control
         // 空工程提示
         if (Notes.Count == 0)
         {
-            var hint = GetText("在空白处拖动即可画出音符，双击音符编辑属性", 13, new SolidColorBrush(Color.Parse("#9AA0AE")));
+            var hint = GetText("在空白处拖动即可画出音符，双击音符编辑属性", 13, HintText);
             context.DrawText(hint, new Point((w - hint.Width) / 2, (h - hint.Height) / 2));
         }
     }
@@ -500,9 +517,13 @@ public sealed class PianoRoll : Control
         context.DrawLine(BarPen, new Point(kw, 0), new Point(kw, h));
     }
 
+    private static readonly IBrush HintText = new SolidColorBrush(Color.Parse("#9AA0AE"));
+
     private FormattedText GetText(string text, double size = 11, IBrush? brush = null)
     {
-        var key = $"{text}|{size}";
+        // 颜色必须进缓存键：同一段歌词未选中/选中用两种颜色，
+        // 以前只按 text|size 缓存，选中后仍画旧颜色。
+        var key = $"{text}|{size}|{(brush ?? NoteText).GetHashCode()}";
         if (_textCache.TryGetValue(key, out var cached))
         {
             return cached;
@@ -644,6 +665,19 @@ public sealed class PianoRoll : Control
             return;
         }
 
+        // 橡皮工具点在音符上就是擦除，不能被下面的「点音符 = 选中并移动」截走。
+        if (_tool == EditTool.Eraser)
+        {
+            PushUndo();
+            _selection.Clear();
+            Selected = null;
+            _mode = DragMode.Erase;
+            EraseAt(p);
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
+
         if (hit is not null)
         {
             if (ctrl)
@@ -668,18 +702,6 @@ public sealed class PianoRoll : Control
             PushUndo();
             e.Pointer.Capture(this);
             InvalidateVisual();
-            e.Handled = true;
-            return;
-        }
-
-        if (_tool == EditTool.Eraser)
-        {
-            PushUndo();
-            _selection.Clear();
-            Selected = null;
-            _mode = DragMode.Erase;
-            EraseAt(p);
-            e.Pointer.Capture(this);
             e.Handled = true;
             return;
         }
@@ -877,6 +899,13 @@ public sealed class PianoRoll : Control
 
     /// <summary>测试辅助：当前横向滚动量。</summary>
     public double ScrollXForTest => _layout.ScrollX;
+
+    /// <summary>测试辅助：把一段歌词预热进文本缓存，返回缓存条目数（验证缓存键区分颜色）。</summary>
+    public int PrimeTextCacheForTest(string text, double size, IBrush brush)
+    {
+        GetText(text, size, brush);
+        return _textCache.Count;
+    }
 
     /// <summary>测试辅助：设置横向滚动量。</summary>
     public void SetScrollXForTest(double x) { _layout.ScrollX = x; InvalidateVisual(); }
@@ -1223,6 +1252,7 @@ public sealed class PianoRoll : Control
         _selection.Clear();
         Selected = null;
         _clipboard.Clear();
+        SyncNextId();
     }
 
     /// <summary>当前是否有可撤销 / 可重做的步骤（工具栏据此启用按钮）。</summary>
@@ -1237,39 +1267,6 @@ public sealed class PianoRoll : Control
     public void Seek(long tick)
     {
         PlayheadTick = Math.Max(0, tick);
-        InvalidateVisual();
-    }
-
-    /// <summary>开始 / 暂停预览（目前只有播放头，音频输出在 Phase 2.4）。</summary>
-    public void TogglePlayback()
-    {
-        if (_timer.IsEnabled)
-        {
-            _timer.Stop();
-            InvalidateVisual();
-            return;
-        }
-        var end = Notes.Count == 0 ? 0 : Notes.Max(n => n.EndTick);
-        if (end <= 0 || PlayheadTick >= end)
-        {
-            PlayheadTick = 0;
-        }
-        _lastTick = DateTime.UtcNow;
-        _timer.Start();
-    }
-
-    private void OnTimerTick(object? sender, EventArgs e)
-    {
-        var now = DateTime.UtcNow;
-        var ms = (now - _lastTick).TotalMilliseconds;
-        _lastTick = now;
-        PlayheadTick += (long)PianoRollLayout.TicksForMs(ms, Tempo);
-        var end = Notes.Count == 0 ? 0 : Notes.Max(n => n.EndTick);
-        if (PlayheadTick >= end)
-        {
-            PlayheadTick = end;
-            _timer.Stop();
-        }
         // 播放头跑出视口时自动跟随
         var px = _layout.TickToX(PlayheadTick);
         if (px > _layout.ViewWidth - 40)
@@ -1284,7 +1281,7 @@ public sealed class PianoRoll : Control
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (e.Key == Key.Space)
         {
-            TogglePlayback();
+            PlayRequested?.Invoke();
             e.Handled = true;
             return;
         }
