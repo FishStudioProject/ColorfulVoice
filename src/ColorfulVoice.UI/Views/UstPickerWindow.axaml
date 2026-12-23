@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ColorfulVoice.Views.UstPickerWindow"
+             FontFamily="{StaticResource DefaultFontFamily}">
+
+  <UserControl.Styles>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#EEF0F8" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F4F5FA" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20">
+    <StackPanel Spacing="4">
+      <TextBlock Text="压缩包里有多个 UST" FontSize="18" FontWeight="SemiBold" Foreground="#15151C" />
+      <TextBlock Text="选一个要打开的工程。" FontSize="12" Foreground="#6E6E7A" />
+    </StackPanel>
+
+    <Border Grid.Row="1" Margin="0,12,0,0" BorderBrush="#E4E6EF" BorderThickness="1" CornerRadius="10">
+      <ListBox x:Name="UstList">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding}" FontSize="14" Foreground="#15151C"
+                       Margin="8,6" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10"
+                HorizontalAlignment="Right" Margin="0,12,0,0">
+      <arc:Button Content="取消" Variant="Ghost" Click="OnCancel" />
+      <arc:Button Content="打开" Variant="Primary" Click="OnOk" />
+    </StackPanel>
+  </Grid>
+</UserControl>

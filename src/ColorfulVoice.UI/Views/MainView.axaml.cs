@@ -215,6 +215,7 @@ public partial class MainView : UserControl
             case Views.NotePropertiesWindow n: n.Closed += CloseOverlay; break;
             case Views.TempoWindow t: t.Closed += CloseOverlay; break;
             case Views.LyricsWindow l: l.Closed += CloseOverlay; break;
+            case Views.UstPickerWindow u: u.Closed += CloseOverlay; break;
             // 设置页只读或即时生效，用浮层左上角返回关闭
             case Views.SettingsView:
                 break;
@@ -359,38 +360,6 @@ public partial class MainView : UserControl
             InvalidateRender();
             UpdateHeaderInfo();
             StatusText.Text = $"已切换音源：{System.IO.Path.GetFileName(_voiceDir)}";
-        }
-    }
-
-    private async Task PickBankFolderAsync()
-    {
-        try
-        {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
-            {
-                Title = "选择 UTAU 音源文件夹（含 oto.ini）",
-                AllowMultiple = false,
-            });
-            if (folders.Count == 0)
-            {
-                return;
-            }
-            var dir = folders[0].Path.LocalPath;
-            var oto = System.IO.Path.Combine(dir, "oto.ini");
-            if (!System.IO.File.Exists(oto))
-            {
-                StatusText.Text = "该文件夹里没有 oto.ini";
-                return;
-            }
-            _otoPath = oto;
-            _voiceDir = dir;
-            InvalidateRender();
-            UpdateHeaderInfo();
-            StatusText.Text = $"已切换音源：{System.IO.Path.GetFileName(dir)}";
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = $"选择音源失败：{ex.Message}";
         }
     }
 
@@ -590,13 +559,7 @@ public partial class MainView : UserControl
                 return;
             }
 
-            var imported = await Services.UstImporter.ImportAsync(files[0]);
-            OpenUst(imported.UstPath);
-            if (imported.FromZip)
-            {
-                StatusText.Text += $"（来自 zip，附带 {imported.ExtraFiles} 个文件）";
-            }
-            ShowEditor();
+            await ImportAndOpenAsync(files[0]);
         }
         catch (Exception ex)
         {
@@ -1008,19 +971,58 @@ public partial class MainView : UserControl
 
     private async Task PickAndOpenUst()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
         {
-            Title = "打开 UST 工程",
-            AllowMultiple = false,
-            FileTypeFilter = new[]
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                new FilePickerFileType("UST 工程 / 压缩包") { Patterns = new[] { "*.ust", "*.zip" } },
-                new FilePickerFileType("UST 工程") { Patterns = new[] { "*.ust" } },
-            },
-        });
-        if (files.Count > 0)
+                Title = "打开 UST 工程",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("UST 工程 / 压缩包") { Patterns = new[] { "*.ust", "*.zip" } },
+                    new FilePickerFileType("UST 工程") { Patterns = new[] { "*.ust" } },
+                },
+            });
+            if (files.Count == 0)
+            {
+                return;
+            }
+            await ImportAndOpenAsync(files[0]);
+        }
+        catch (Exception ex)
         {
-            var imported = await Services.UstImporter.ImportAsync(files[0]);
+            // 文件选择器本身失败（权限/ provider 异常）
+            ReportImportError(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// 导入并打开 UST / zip。zip 里有多个 .ust 时先让用户选：
+    /// Y_netuizyo.zip 里 HamoHigh / HamoLow / Main 在同一目录，
+    /// 早先按深度取第一个，稳定选中高 5 个半音的 HamoHigh.ust。
+    /// </summary>
+    private async Task ImportAndOpenAsync(IStorageFile file)
+    {
+        try
+        {
+            var imported = await Services.UstImporter.ImportAsync(file);
+            if (imported.FromZip && imported.Candidates.Count > 1)
+            {
+                var picker = new Views.UstPickerWindow(imported.Candidates, imported.PickedCandidate);
+                if (!await ShowOverlayAsync(picker, "选择要打开的 UST"))
+                {
+                    Services.UstImporter.Discard(imported);
+                    return;
+                }
+                if (picker.Picked is not null
+                    && !string.Equals(picker.Picked, imported.PickedCandidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    Services.UstImporter.Discard(imported);
+                    imported = await Services.UstImporter.ImportAsync(file, picker.Picked);
+                }
+            }
+
+            Home.ShowMessage(null);
             OpenUst(imported.UstPath);
             if (imported.FromZip)
             {
@@ -1028,6 +1030,20 @@ public partial class MainView : UserControl
             }
             ShowEditor();
         }
+        catch (Exception ex)
+        {
+            // 损坏的 zip（没有中央目录）会走到这里；早先没有 catch，直接未处理异常
+            Console.Error.WriteLine($"[Import] {ex}");
+            ReportImportError(ex.Message);
+        }
+    }
+
+    /// <summary>导入失败：首页可见时写首页提示，编辑器可见时写状态栏。</summary>
+    private void ReportImportError(string message)
+    {
+        var text = $"导入失败：{message}";
+        StatusText.Text = text;
+        Home.ShowMessage(Home.IsVisible ? text : null);
     }
 
     /// <summary>无头截图用：把播放头放到指定 tick。</summary>
@@ -1058,6 +1074,18 @@ public partial class MainView : UserControl
         BankChipText.Text = bank;
         var dirty = _dirty ? " *" : string.Empty;
         InfoText.Text = $"{_notes.Count} 个音符 · Tempo {Roll.Tempo:0}{dirty}";
+        // 顶栏显示当前打开的 UST / 工程名：早先固定写 "ColorfulVoice"，
+        // 从 zip 导入时选中了哪个 UST 用户根本看不出来。
+        var title = "ColorfulVoice";
+        if (!string.IsNullOrEmpty(_projectPath))
+        {
+            title = System.IO.Path.GetFileNameWithoutExtension(_projectPath);
+        }
+        else if (!string.IsNullOrEmpty(_ustPath))
+        {
+            title = System.IO.Path.GetFileName(_ustPath);
+        }
+        ProjectTitleText.Text = title;
     }
 
     /// <summary>把 Velocity 写进 UST 附加行（去掉旧的同名行，避免重复）。</summary>

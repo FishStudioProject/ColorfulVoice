@@ -24,7 +24,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="*">
+  <Grid RowDefinitions="*,Auto">
     <!-- 宽屏：左标题、右按钮 -->
     <Grid x:Name="WideRoot" Grid.Row="0" ColumnDefinitions="Auto,Auto" ColumnSpacing="64"
           HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -85,5 +85,10 @@
         </arc:Button>
       </StackPanel>
     </Grid>
+
+    <!-- 导入失败等提示：编辑器还没打开时状态栏不可见，只能显示在首页 -->
+    <TextBlock x:Name="MessageText" Grid.Row="1" Margin="28,0,28,16"
+               FontSize="12" Foreground="#B4544B" TextWrapping="Wrap"
+               IsVisible="False" />
   </Grid>
 </UserControl>

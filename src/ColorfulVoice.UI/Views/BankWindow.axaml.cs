@@ -114,6 +114,44 @@ public partial class BankWindow : UserControl
         }
     }
 
+    /// <summary>安装文件夹形式的音源（Android 走 SAF 目录，复制到缓存再安装）。</summary>
+    private async void OnInstallFolderClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folders = await (TopLevel.GetTopLevel(this)?.StorageProvider
+                ?? throw new InvalidOperationException("no storage")).OpenFolderPickerAsync(
+                new FolderPickerOpenOptions
+                {
+                    Title = "选择音源文件夹（含 oto.ini）",
+                    AllowMultiple = false,
+                });
+            if (folders.Count == 0)
+            {
+                return;
+            }
+
+            SummaryText.Text = "正在读取文件夹…";
+            var (oto, copied, error) = await VoicebankImporter.ImportAsync(folders[0]);
+            if (oto is null)
+            {
+                SummaryText.Text = error ?? "文件夹里没有 oto.ini";
+                return;
+            }
+
+            var bank = VoicebankStore.InstallDirectory(
+                System.IO.Path.GetDirectoryName(oto)!, folders[0].Name);
+            Refresh(bank.Id);
+            VoicebankStore.SetCurrent(bank.Id);
+            SummaryText.Text = $"已安装 {bank.Name} · {bank.AliasCount} 个别名"
+                               + (copied > 0 ? $"（复制 {copied} 个文件）" : string.Empty);
+        }
+        catch (Exception ex)
+        {
+            SummaryText.Text = $"安装失败：{ex.Message}";
+        }
+    }
+
     private void OnDeleteBankClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { Tag: string id })

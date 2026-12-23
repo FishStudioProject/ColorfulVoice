@@ -143,6 +143,13 @@ if (args.Contains("--note-draw-test"))
 
 if (args.Contains("--ust-zip-test"))
 {
+    var ok = true;
+    void Check(bool cond, string what)
+    {
+        Console.WriteLine($"  {(cond ? "ok  " : "FAIL")} {what}");
+        if (!cond) ok = false;
+    }
+
     var src = Path.Combine(FindEngineTestData(), "demo.ust");
     var work = Path.Combine(Path.GetTempPath(), "ustzip-src-" + Guid.NewGuid().ToString("N")[..8]);
     var inner = Path.Combine(work, "song");
@@ -155,8 +162,70 @@ if (args.Contains("--ust-zip-test"))
     var result = ColorfulVoice.Services.UstImporter.ImportFromLocal(zip, "song.zip");
     var notes = NanoFish.Interop.UstLoader.Load(result.UstPath).Notes.Count;
     Console.WriteLine($"导入: zip={result.FromZip} 附带={result.ExtraFiles} 音符={notes} 路径={result.UstPath}");
-    var ok = result.FromZip && result.ExtraFiles >= 1 && notes > 0 && File.Exists(result.UstPath);
-    try { Directory.Delete(work, true); } catch { }
+    Check(result.FromZip && result.ExtraFiles >= 1 && notes > 0 && File.Exists(result.UstPath),
+        "单个 UST 的 zip 导入正常");
+
+    // 同目录多个 UST：以前按「深度最小的第一个」，取决于文件系统枚举顺序。
+    // Y_netuizyo.zip 里 HamoHigh / HamoLow / Main 同目录，会稳定选中高 5 个半音的 HamoHigh.ust。
+    var multi = Path.Combine(Path.GetTempPath(), "ustzip-multi-" + Guid.NewGuid().ToString("N")[..8]);
+    var pack = Path.Combine(multi, "pack");
+    Directory.CreateDirectory(pack);
+    File.Copy(src, Path.Combine(pack, "HamoHigh.ust"));
+    File.Copy(src, Path.Combine(pack, "HamoLow.ust"));
+    File.Copy(src, Path.Combine(pack, "Main.ust"));
+    File.WriteAllText(Path.Combine(pack, "readme.txt"), "hello");
+    var mzip = Path.Combine(Path.GetTempPath(), "multi-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+    System.IO.Compression.ZipFile.CreateFromDirectory(multi, mzip, System.IO.Compression.CompressionLevel.Fastest, false);
+
+    var multiResult = ColorfulVoice.Services.UstImporter.ImportFromLocal(mzip, "multi.zip");
+    Check(Path.GetFileName(multiResult.UstPath) == "Main.ust",
+        $"多 UST 默认选 Main（{Path.GetFileName(multiResult.UstPath)}）");
+    Check(multiResult.Candidates.Count == 3, $"候选列表有 3 个（{multiResult.Candidates.Count}）");
+    Check(multiResult.Candidates.Any(c => c.EndsWith("Main.ust")), "候选里能看到 Main.ust");
+
+    // 指定候选：改选 HamoLow
+    var low = ColorfulVoice.Services.UstImporter.ImportFromLocal(mzip, "multi.zip", "pack/HamoLow.ust");
+    Check(Path.GetFileName(low.UstPath) == "HamoLow.ust",
+        $"可指定候选（{Path.GetFileName(low.UstPath)}）");
+    ColorfulVoice.Services.UstImporter.Discard(low);
+    Check(!File.Exists(low.UstPath), "Discard 清掉改选前的导入目录");
+
+    // 大写扩展名 .UST（Android 上 "*.ust" 匹配不到）
+    var upper = Path.Combine(Path.GetTempPath(), "ustzip-upper-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(upper);
+    File.Copy(src, Path.Combine(upper, "SONG.UST"));
+    var uzip = Path.Combine(Path.GetTempPath(), "upper-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
+    System.IO.Compression.ZipFile.CreateFromDirectory(upper, uzip, System.IO.Compression.CompressionLevel.Fastest, false);
+    try
+    {
+        var upperResult = ColorfulVoice.Services.UstImporter.ImportFromLocal(uzip, "upper.zip");
+        Check(File.Exists(upperResult.UstPath), "大写 .UST 也能导入");
+    }
+    catch (Exception ex)
+    {
+        Check(false, $"大写 .UST 也能导入（{ex.Message}）");
+    }
+
+    // 单文件导入：.ust 就在自带音源的工程目录里时，一起把音源带过来
+    var projectDir = Path.Combine(Path.GetTempPath(), "ustsingle-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(projectDir);
+    File.Copy(src, Path.Combine(projectDir, "Main.ust"));
+    File.WriteAllText(Path.Combine(projectDir, "oto.ini"), "a.wav=a,0,0,0,0,10\n");
+    File.WriteAllBytes(Path.Combine(projectDir, "a.wav"), new byte[64]);
+    var single = ColorfulVoice.Services.UstImporter.ImportFromLocal(
+        Path.Combine(projectDir, "Main.ust"), "Main.ust");
+    Check(single.ExtraFiles >= 2, $"单文件导入带上同目录音源（附带 {single.ExtraFiles} 个）");
+    Check(File.Exists(Path.Combine(Path.GetDirectoryName(single.UstPath)!, "oto.ini")),
+        "导入后工程目录里有 oto.ini");
+
+    foreach (var d in new[] { work, multi, upper, projectDir })
+    {
+        try { Directory.Delete(d, true); } catch { }
+    }
+    foreach (var z in new[] { zip, mzip, uzip })
+    {
+        try { File.Delete(z); } catch { }
+    }
     Console.WriteLine(ok ? "UST 导入自检通过" : "UST 导入自检失败");
     return ok ? 0 : 1;
 }

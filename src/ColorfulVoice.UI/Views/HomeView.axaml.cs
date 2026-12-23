@@ -41,6 +41,13 @@ public partial class HomeView : UserControl
 
     private void OnImportClick(object? sender, RoutedEventArgs e) => ImportProject?.Invoke();
 
+    /// <summary>首页底部提示（导入失败等；编辑器还没打开时状态栏看不到）。</summary>
+    public void ShowMessage(string? text)
+    {
+        MessageText.Text = text ?? string.Empty;
+        MessageText.IsVisible = !string.IsNullOrWhiteSpace(text);
+    }
+
     private void OnMoreClick(object? sender, RoutedEventArgs e) => MoreRequested?.Invoke();
 
 }
