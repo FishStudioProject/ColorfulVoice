@@ -12,6 +12,13 @@ namespace ColorfulVoice.Views;
 public partial class MainView : UserControl
 {
     private AudioBuffer? _rendered;
+    /// <summary>与 <see cref="_rendered"/> 对应的内容指纹；相同说明未改动，可直接复用 PCM。</summary>
+    private ulong _renderedKey;
+    private bool _hasRendered;
+    private float _renderedPeak;
+    private string _renderedWarnings = string.Empty;
+    /// <summary>实际调用引擎渲染的次数（测试用来确认「未改动不重新渲染」）。</summary>
+    private int _renderCount;
     private AudioPlayback? _player;
     private readonly Avalonia.Threading.DispatcherTimer _playTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private string? _ustPath;
@@ -655,11 +662,43 @@ public partial class MainView : UserControl
             // 音符列表属于 UI 线程：先在 UI 线程取快照，后台任务只碰快照
             var exportNotes = BuildNoteData();
             var exportTempo = (float)Roll.Tempo;
+            var key = RenderKey(exportNotes, exportTempo, oto, voiceDir);
 
             (float Peak, double Seconds) result;
+            string info;
             try
             {
-                result = await Task.Run(() => RenderToWav(temp, exportNotes, exportTempo, oto, voiceDir));
+                if (_hasRendered && _rendered is not null && _renderedKey == key)
+                {
+                    // 未改动：直接写已渲染的 PCM，不再合成
+                    var cached = _rendered;
+                    result = await Task.Run(() => WriteWavFromBuffer(temp, cached));
+                    info = _renderedWarnings;
+                }
+                else
+                {
+                    var (buffer, freshPeak) = await Task.Run(() =>
+                    {
+                        var rendered = NanoFish.Interop.NanoFish.RenderNotes(exportNotes, exportTempo, oto, voiceDir);
+                        var p = 0f;
+                        foreach (var sample in rendered.Samples)
+                        {
+                            var v = MathF.Abs(sample);
+                            if (v > p) p = v;
+                        }
+                        return (rendered, p);
+                    });
+                    info = NanoFish.Interop.NanoFish.LastRenderWarnings;
+                    _renderCount++;
+                    result = await Task.Run(() => WriteWavFromBuffer(temp, buffer));
+                    // 导出的结果同样进缓存：接着按播放不必再合成
+                    _rendered?.Dispose();
+                    _rendered = buffer;
+                    _renderedKey = key;
+                    _hasRendered = true;
+                    _renderedPeak = freshPeak;
+                    _renderedWarnings = info;
+                }
             }
             finally
             {
@@ -668,7 +707,6 @@ public partial class MainView : UserControl
             }
 
             var (peak, seconds) = result;
-            var info = NanoFish.Interop.NanoFish.LastRenderWarnings;
             await Services.FileStaging.WriteBackAsync(file, temp);
             StatusText.Text = peak < 0.001f
                 ? $"已导出 {file.Name}（静音）· {info}"
@@ -683,6 +721,19 @@ public partial class MainView : UserControl
         {
             _rendering = false;
         }
+    }
+
+    /// <summary>把已渲染好的 PCM 写成 WAV，返回峰值与时长。</summary>
+    private static (float Peak, double Seconds) WriteWavFromBuffer(string path, AudioBuffer pcm)
+    {
+        var peak = 0f;
+        foreach (var sample in pcm.Samples)
+        {
+            var value = MathF.Abs(sample);
+            if (value > peak) peak = value;
+        }
+        WavWriter.Save(path, pcm.Samples, (int)pcm.SampleRate);
+        return (peak, pcm.Length / (double)pcm.SampleRate);
     }
 
     /// <summary>
@@ -710,12 +761,54 @@ public partial class MainView : UserControl
     /// <summary>渲染版本号：每次编辑递增，用来丢弃过期的后台渲染结果。</summary>
     private int _renderVersion;
 
-    /// <summary>音符被编辑后调用：丢掉旧的渲染结果，下次试听重新合成。</summary>
+    /// <summary>
+    /// 音符被编辑后调用：让进行中的后台渲染结果作废。
+    ///
+    /// 不在这里释放 <see cref="_rendered"/>：是否真的需要重新渲染由内容指纹
+    /// （<see cref="_renderedKey"/>）决定。改了又改回来、或者只是点了一下没改动，
+    /// 指纹相同就能直接复用已渲染的 PCM，不必重新合成。
+    /// </summary>
     private void InvalidateRender()
     {
-        _rendered?.Dispose();
-        _rendered = null;
         _renderVersion++;
+    }
+
+    /// <summary>渲染内容指纹：音符、速度、音源、呼吸开关全一样才算「未更改」。</summary>
+    private static ulong RenderKey(List<UstNoteData> notes, float tempo, string oto, string voiceDir)
+    {
+        var h = 14695981039346656037UL;
+        void Mix(string? s)
+        {
+            if (s is not null)
+            {
+                foreach (var c in s)
+                {
+                    h ^= c;
+                    h *= 1099511628211UL;
+                }
+            }
+            h ^= 0x1F;
+            h *= 1099511628211UL;
+        }
+        void MixInt(long v)
+        {
+            h ^= (ulong)v;
+            h *= 1099511628211UL;
+        }
+        Mix(tempo.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        Mix(oto);
+        Mix(voiceDir);
+        Mix(AppSettings.Current.BreathEnabled ? "br" : string.Empty);
+        MixInt(notes.Count);
+        foreach (var n in notes)
+        {
+            MixInt(n.StartTick);
+            MixInt(n.LengthTicks);
+            MixInt(n.NoteNum);
+            Mix(n.Lyric);
+            Mix(n.Extras);
+        }
+        return h;
     }
 
     private void TogglePlayback()
@@ -780,6 +873,15 @@ public partial class MainView : UserControl
         var oto = _otoPath!;
         var voiceDir = _voiceDir!;
 
+        // 内容没变（指纹相同）就直接播已渲染的 PCM，不再重新合成
+        var key = RenderKey(notes, tempo, oto, voiceDir);
+        if (_hasRendered && _rendered is not null && _renderedKey == key)
+        {
+            _rendering = false;
+            StartPlaybackFromBuffer();
+            return;
+        }
+
         RenderProgress.Value = 0;
         RenderProgress.IsVisible = true;
         StatusText.Text = "渲染中…";
@@ -802,6 +904,7 @@ public partial class MainView : UserControl
                 return (rendered, p);
             });
             var info = NanoFish.Interop.NanoFish.LastRenderWarnings;
+            _renderCount++;
 
             // 渲染期间用户又改了音符：这份结果已经过期，丢掉重来
             if (version != _renderVersion)
@@ -819,25 +922,12 @@ public partial class MainView : UserControl
 
             _rendered?.Dispose();
             _rendered = buffer;
+            _renderedKey = key;
+            _hasRendered = true;
+            _renderedPeak = peak;
+            _renderedWarnings = info;
 
-            _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
-            _player.Load(_rendered);   // 零拷贝：直接推引擎缓冲区
-            _player.Start();
-            _playTimer.Start();
-            SetPlayingChrome(true);
-            Roll.Seek(0);
-
-            if (peak < 0.001f)
-            {
-                // 静音时把引擎警告原样显示出来——不然只能靠猜是别名还是波形的问题
-                StatusText.Text = string.IsNullOrWhiteSpace(info)
-                    ? "没有声音：音源里没有可用的采样"
-                    : $"没有声音：{info}";
-            }
-            else
-            {
-                StatusText.Text = _player.IsNullBackend ? "没有可用的音频设备" : string.Empty;
-            }
+            StartPlaybackFromBuffer();
         }
         catch (Exception ex)
         {
@@ -849,6 +939,36 @@ public partial class MainView : UserControl
             NanoFish.Interop.NanoFish.SetProgressHandler(null);
             RenderProgress.IsVisible = false;
             _rendering = false;
+        }
+    }
+
+    /// <summary>
+    /// 用当前 <see cref="_rendered"/> 起播（零拷贝）。试听与循环播放共用，
+    /// 也是「未改动不重新渲染」的落点。
+    /// </summary>
+    private void StartPlaybackFromBuffer()
+    {
+        if (_rendered is null)
+        {
+            return;
+        }
+        _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
+        _player.Load(_rendered);   // 零拷贝：直接推引擎缓冲区
+        _player.Start();
+        _playTimer.Start();
+        SetPlayingChrome(true);
+        Roll.Seek(0);
+
+        if (_renderedPeak < 0.001f)
+        {
+            // 静音时把引擎警告原样显示出来——不然只能靠猜是别名还是波形的问题
+            StatusText.Text = string.IsNullOrWhiteSpace(_renderedWarnings)
+                ? "没有声音：音源里没有可用的采样"
+                : $"没有声音：{_renderedWarnings}";
+        }
+        else
+        {
+            StatusText.Text = _player.IsNullBackend ? "没有可用的音频设备" : string.Empty;
         }
     }
 
@@ -868,10 +988,8 @@ public partial class MainView : UserControl
             {
                 // 循环：重建播放器从头开始（PCM 已在内存里，不必重新渲染）
                 _player.Dispose();
-                _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
-                _player.Load(_rendered);   // 零拷贝
-                _player.Start();
-                Roll.Seek(0);
+                _player = null;
+                StartPlaybackFromBuffer();
                 return;
             }
             StopPlayback();
@@ -1128,6 +1246,12 @@ public partial class MainView : UserControl
     /// <summary>测试辅助：是否正在播放试听。</summary>
     public bool IsPlayingForTest => _player is { IsPlaying: true };
 
+    /// <summary>测试辅助：停止试听（等同再按一次播放按钮）。</summary>
+    public void StopPlaybackForTest() => StopPlayback();
+
+    /// <summary>测试辅助：引擎实际渲染次数（未改动时不应增加）。</summary>
+    public int RenderCountForTest => _renderCount;
+
     /// <summary>测试辅助：等同按播放按钮（异步渲染，需要 RunJobs 推进）。</summary>
     public void PlayForTest() => TogglePlayback();
 
@@ -1157,7 +1281,10 @@ public partial class MainView : UserControl
     /// <summary>测试辅助：新建工程（等同首页「创建新作品」）。</summary>
     public void NewProjectForTest() => OnNewProject();
 
-    /// <summary>测试辅助：按当前内存音符导出 WAV 到指定路径（绕过文件选择器）。</summary>
+    /// <summary>
+    /// 测试辅助：按当前内存音符导出 WAV 到指定路径（绕过文件选择器）。
+    /// 与「导出 WAV…」共用同一套缓存判定：内容未改动时直接写已渲染的 PCM。
+    /// </summary>
     public (float Peak, double Seconds) ExportWavForTest(string path)
     {
         if (_otoPath is null || _voiceDir is null)
@@ -1166,7 +1293,21 @@ public partial class MainView : UserControl
         }
         var notes = BuildNoteData();
         var tempo = (float)Roll.Tempo;
-        return RenderToWav(path, notes, tempo, _otoPath, _voiceDir);
+        var key = RenderKey(notes, tempo, _otoPath, _voiceDir);
+        if (_hasRendered && _rendered is not null && _renderedKey == key)
+        {
+            return WriteWavFromBuffer(path, _rendered);
+        }
+        using var pcm = NanoFish.Interop.NanoFish.RenderNotes(notes, tempo, _otoPath, _voiceDir);
+        _renderCount++;
+        var peak = 0f;
+        foreach (var sample in pcm.Samples)
+        {
+            var value = MathF.Abs(sample);
+            if (value > peak) peak = value;
+        }
+        WavWriter.Save(path, pcm.Samples, (int)pcm.SampleRate);
+        return (peak, pcm.Length / (double)pcm.SampleRate);
     }
 
     /// <summary>测试辅助：给当前选中的音符填歌词（等同批量歌词对话框确认后）。</summary>

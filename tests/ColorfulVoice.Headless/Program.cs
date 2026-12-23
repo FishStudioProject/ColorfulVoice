@@ -302,6 +302,11 @@ if (args.Contains("--host-audit-test"))
     return HostAuditTest();
 }
 
+if (args.Contains("--render-cache-test"))
+{
+    return RenderCacheTest();
+}
+
 if (args.Contains("--save-test"))
 {
     return SaveTest();
@@ -492,6 +497,18 @@ static int FlowTest()
     Dispatcher.UIThread.RunJobs();
     var view = (ColorfulVoice.Views.MainView)window.Content!;
 
+    // 试听是后台异步渲染：等它真的起播再断言，别靠「RunJobs 一次就够」
+    void PumpUntilPlaying(int timeoutMs = 20000)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (!view.IsPlayingForTest && sw.ElapsedMilliseconds < timeoutMs)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
     // 1) 新建工程
     view.NewProjectForTest();
     Dispatcher.UIThread.RunJobs();
@@ -545,7 +562,7 @@ static int FlowTest()
     roll.Tempo = 120;
     roll.SimulateDrawNote(roll.TickToXForTest(0), roll.NoteToYForTest(60), roll.TickToXForTest(480), roll.NoteToYForTest(60));
     view.PlayForTest();
-    Dispatcher.UIThread.RunJobs();
+    PumpUntilPlaying();
     Check(view.IsPlayingForTest, "开始试听后处于播放状态");
     view.ShowHomeForTest();
     Dispatcher.UIThread.RunJobs();
@@ -556,7 +573,7 @@ static int FlowTest()
     roll.Tempo = 120;
     roll.SimulateDrawNote(roll.TickToXForTest(0), roll.NoteToYForTest(60), roll.TickToXForTest(480), roll.NoteToYForTest(60));
     view.PlayForTest();
-    Dispatcher.UIThread.RunJobs();
+    PumpUntilPlaying();
     view.ShowMoreForTest();
     Dispatcher.UIThread.RunJobs();
     Check(!view.IsPlayingForTest, "切到更多页后停止播放");
@@ -991,6 +1008,117 @@ static int FontTest()
 /// 宿主通查回归：VBR 字段语义、休止符判定、UST 力度/颤音回读、
 /// UTF-8 歌词截断、新音符 Id 同步、橡皮点音符即擦除、文本缓存按颜色区分。
 /// </summary>
+/// <summary>
+/// 试听 / 导出的渲染缓存：内容未改动时不应重新合成（「未更改无需重新渲染」）。
+/// 走 MainView 的真实路径（PlayForTest / ExportWavForTest），用 RenderCountForTest 计数。
+/// </summary>
+static int RenderCacheTest()
+{
+    var failures = 0;
+    void Check(bool ok, string what)
+    {
+        Console.WriteLine($"  {(ok ? "ok  " : "FAIL")} {what}");
+        if (!ok) failures++;
+    }
+
+    // 等异步渲染结束：引擎在后台线程，UI 线程需要 RunJobs 推进续体
+    void PumpUntil(Func<bool> cond, int timeoutMs = 20000)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (!cond() && sw.ElapsedMilliseconds < timeoutMs)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    var root = FindEngineTestData();
+    var dir = Path.Combine(root, "voicebank");
+    var bank = ColorfulVoice.Services.VoicebankStore.InstallDirectory(dir, "缓存测试音源");
+    ColorfulVoice.Services.VoicebankStore.SetCurrent(bank.Id);
+
+    AppBuilder.Configure<App>()
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        .WithInterFont()
+        .With(ColorfulVoice.AppFonts.Options)
+        .UseArc(arc => arc
+            .UseArcControls()
+            .UseArcMobile()
+            .UseArcSpecial()
+            .WithTheme(t => t.Appearance(TKCode.Arc.ArcAppearance.Light)
+                .Accent(TKCode.Arc.ArcAccentPreset.Neutral)))
+        .SetupWithoutStarting();
+
+    var window = new MainWindow { Width = 1080, Height = 640 };
+    window.Show();
+    Dispatcher.UIThread.RunJobs();
+    var view = (ColorfulVoice.Views.MainView)window.Content!;
+
+    view.NewProjectForTest();
+    Dispatcher.UIThread.RunJobs();
+    var roll = view.RollForTest;
+    roll.Tempo = 120;
+    roll.SimulateDrawNote(roll.TickToXForTest(0), roll.NoteToYForTest(60), roll.TickToXForTest(480), roll.NoteToYForTest(60));
+    view.FillLyricsForTest(new[] { "a" });
+    Dispatcher.UIThread.RunJobs();
+    Check(view.NotesForTest.Count == 1, $"准备 1 个音符（{view.NotesForTest.Count}）");
+
+    // 1) 第一次试听：必须真的渲染一次
+    view.PlayForTest();
+    PumpUntil(() => view.IsPlayingForTest);
+    var afterFirst = view.RenderCountForTest;
+    Check(afterFirst == 1, $"首次试听渲染 1 次（{afterFirst}）");
+    Check(view.IsPlayingForTest, "首次试听进入播放状态");
+
+    // 2) 停止后原样再播：内容没变，不应重新渲染
+    view.StopPlaybackForTest();
+    Dispatcher.UIThread.RunJobs();
+    view.PlayForTest();
+    PumpUntil(() => view.IsPlayingForTest);
+    var afterReplay = view.RenderCountForTest;
+    Check(afterReplay == afterFirst, $"未改动再次试听不重新渲染（{afterFirst} → {afterReplay}）");
+    Check(view.IsPlayingForTest, "复用缓存后能正常播放");
+
+    // 3) 改动音符后必须重新渲染
+    view.StopPlaybackForTest();
+    Dispatcher.UIThread.RunJobs();
+    var note = view.NotesForTest[0];
+    note.NoteNum = 64;
+    roll.SimulateDragNote(roll.TickToXForTest(240), roll.NoteToYForTest(64) + 8,
+        roll.TickToXForTest(240), roll.NoteToYForTest(64) + 8);
+    Dispatcher.UIThread.RunJobs();
+    view.PlayForTest();
+    PumpUntil(() => view.IsPlayingForTest);
+    var afterEdit = view.RenderCountForTest;
+    Check(afterEdit == afterReplay + 1, $"改动后重新渲染（{afterReplay} → {afterEdit}）");
+
+    // 4) 未改动导出 WAV：复用缓存，不重新渲染
+    view.StopPlaybackForTest();
+    Dispatcher.UIThread.RunJobs();
+    var wav1 = Path.Combine(Path.GetTempPath(), "cv-cache-" + Guid.NewGuid().ToString("N")[..8] + ".wav");
+    view.ExportWavForTest(wav1);
+    var afterExport = view.RenderCountForTest;
+    Check(afterExport == afterEdit, $"未改动导出复用缓存（{afterEdit} → {afterExport}）");
+    Check(File.Exists(wav1) && new FileInfo(wav1).Length > 1000, "复用缓存仍写出 WAV");
+
+    // 5) 改速度后导出：必须重新渲染
+    view.SetTempo(150);
+    Dispatcher.UIThread.RunJobs();
+    var wav2 = Path.Combine(Path.GetTempPath(), "cv-cache-" + Guid.NewGuid().ToString("N")[..8] + ".wav");
+    view.ExportWavForTest(wav2);
+    var afterTempo = view.RenderCountForTest;
+    Check(afterTempo == afterExport + 1, $"改速度后重新渲染（{afterExport} → {afterTempo}）");
+
+    try { File.Delete(wav1); File.Delete(wav2); } catch { }
+    ColorfulVoice.Services.VoicebankStore.Remove(bank.Id);
+    window.Close();
+
+    Console.WriteLine(failures == 0 ? "渲染缓存自检通过" : $"渲染缓存自检失败（{failures} 项）");
+    return failures == 0 ? 0 : 1;
+}
+
 static int HostAuditTest()
 {
     var failures = 0;
