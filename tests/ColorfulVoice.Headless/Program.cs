@@ -887,9 +887,10 @@ static int PitchTest()
         Console.Error.WriteLine("解析失败");
         return 1;
     }
+    // UST 的 PBY 单位是 0.1 半音：-0.3 → -0.03 半音
     var ok = Math.Abs(curve.Points[0].X + 40) < 0.001
              && Math.Abs(curve.Points[2].X - 110) < 0.001
-             && Math.Abs(curve.Points[2].Y + 0.3) < 0.001
+             && Math.Abs(curve.Points[2].Y + 0.03) < 0.001
              && curve.Points[1].Shape == 'r';
 
     var rebuilt = NanoFish.Interop.PitchCurve.ReplaceLines(extras, curve);
@@ -897,16 +898,21 @@ static int PitchTest()
     ok &= again is not null && again.Points.Count == 3 && Math.Abs(again.Points[1].X - 20) < 0.001;
     ok &= rebuilt.Contains("Envelope=");
 
-    // 形状语义必须和引擎 pitch_at 一致（s 缓动 / r 反向 / j 阶跃）
+    // 形状语义必须和引擎 pitch_at / OpenUtau 一致：
+    // 省略=S 型（余弦）、s=直线、r=R 型（前陡）、j=J 型（前缓）
     var shapeCurve = new NanoFish.Interop.PitchCurve();
-    shapeCurve.Points.Add(new NanoFish.Interop.PitchPoint { X = 0, Y = 0, Shape = 's' });
+    shapeCurve.Points.Add(new NanoFish.Interop.PitchPoint { X = 0, Y = 0 });
     shapeCurve.Points.Add(new NanoFish.Interop.PitchPoint { X = 100, Y = 1 });
-    var midS = shapeCurve.YAt(50);           // S 形中点 = 0.5
+    var quarterDefault = shapeCurve.YAt(25);   // S 型 1/4 处 < 0.25
+    shapeCurve.Points[0].Shape = 's';
+    var quarterLinear = shapeCurve.YAt(25);    // 直线 1/4 = 0.25
+    shapeCurve.Points[0].Shape = 'r';
+    var quarterR = shapeCurve.YAt(25);         // R 型前陡 > 0.25
     shapeCurve.Points[0].Shape = 'j';
-    var midJ = shapeCurve.YAt(50);           // 阶跃：段内保持起点值
-    var endJ = shapeCurve.YAt(100);
-    ok &= Math.Abs(midS - 0.5) < 0.01 && Math.Abs(midJ) < 1e-6 && Math.Abs(endJ - 1) < 1e-6;
-    Console.WriteLine($"形状：S中点={midS:F3} 阶跃中点={midJ:F3} 阶跃终点={endJ:F3}");
+    var quarterJ = shapeCurve.YAt(25);         // J 型前缓 < 0.25
+    ok &= quarterDefault < 0.25 && Math.Abs(quarterLinear - 0.25) < 0.01
+          && quarterR > 0.25 && quarterJ < 0.25;
+    Console.WriteLine($"形状：默认(S)={quarterDefault:F3} s={quarterLinear:F3} r={quarterR:F3} j={quarterJ:F3}");
 
     // 全零曲线（UTAU 默认的 PBS/PBW，PBY 全 0）不算弯曲，显示时要跳过
     var flat = NanoFish.Interop.PitchCurve.FromExtras("PBS=-60\nPBW=119");
@@ -964,7 +970,7 @@ static int RenderNotesTest()
             LengthTicks = n.LengthTicks,
             NoteNum = n.NoteNum,
             Lyric = n.Lyric,
-            Extras = n.Lyric == "a" ? "PBS=0;0\nPBW=200,280\nPBY=4,4\nPBM=,," : string.Empty,
+            Extras = n.Lyric == "a" ? "PBS=0;0\nPBW=200,280\nPBY=40,40\nPBM=,," : string.Empty,
         })
         .ToList();
 

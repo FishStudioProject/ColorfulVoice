@@ -20,6 +20,9 @@ public sealed class PitchPoint
 /// </summary>
 public sealed class PitchCurve
 {
+    /// <summary>UST 的 PBS/PBY 音高单位是 10 音分；内部统一用半音。</summary>
+    private const double TenthsPerSemitone = 10.0;
+
     public List<PitchPoint> Points { get; } = new();
 
     public bool IsEmpty => Points.Count < 2;
@@ -86,7 +89,7 @@ public sealed class PitchCurve
         curve.Points.Add(new PitchPoint
         {
             X = Num(start, 0),
-            Y = Num(start, 1),
+            Y = Num(start, 1) / TenthsPerSemitone,   // UST 的 0.1 半音 → 半音
         });
 
         var widths = Split(pbw);
@@ -100,7 +103,8 @@ public sealed class PitchCurve
             curve.Points.Add(new PitchPoint
             {
                 X = x,
-                Y = i < ys.Count ? ys[i] : 0,
+                Y = i < ys.Count ? ys[i] / TenthsPerSemitone : 0,
+                // 形状按「段」下标存在起点上：第 i 个 PBM 字母管 点 i → 点 i+1
                 Shape = ShapeAt(shapes, i + 1),
             });
         }
@@ -116,11 +120,14 @@ public sealed class PitchCurve
             return string.Empty;
         }
         var sb = new StringBuilder();
-        sb.Append("PBS=").Append(Fmt(Points[0].X)).Append(';').Append(Fmt(Points[0].Y)).Append('\n');
+        sb.Append("PBS=").Append(Fmt(Points[0].X)).Append(';')
+          .Append(Fmt(Points[0].Y * TenthsPerSemitone)).Append('\n');
 
         var widths = new List<string>();
         var ys = new List<string>();
         var shapes = new List<string>();
+        // PBM 按「段」下标：第 i 个字母管 点 i → 点 i+1 这一段。
+        // s=直线、r=R 型、j=J 型、省略=S 型（UTAU 的「曲線」）。
         foreach (var p in Points)
         {
             shapes.Add(p.Shape switch { 's' => "s", 'r' => "r", 'j' => "j", _ => string.Empty });
@@ -128,7 +135,7 @@ public sealed class PitchCurve
         for (var i = 1; i < Points.Count; i++)
         {
             widths.Add(Fmt(Points[i].X - Points[i - 1].X));
-            ys.Add(Fmt(Points[i].Y));
+            ys.Add(Fmt(Points[i].Y * TenthsPerSemitone));
         }
         sb.Append("PBW=").Append(string.Join(",", widths)).Append('\n');
         sb.Append("PBY=").Append(string.Join(",", ys)).Append('\n');
@@ -184,12 +191,14 @@ public sealed class PitchCurve
                     return b.Y;
                 }
                 var t = Math.Clamp((x - a.X) / span, 0.0, 1.0);
+                // 与引擎 render::pitch_at / OpenUtau MusicMath.InterpolateShape 一致：
+                // s=直线、r=R 型（SinEasingOut）、j=J 型（SinEasingIn）、省略=S 型。
                 var eased = a.Shape switch
                 {
-                    's' => 0.5 - 0.5 * Math.Cos(Math.PI * t),
-                    'r' => 1.0 - (0.5 - 0.5 * Math.Cos(Math.PI * t)),
-                    'j' => t >= 1.0 ? 1.0 : 0.0,
-                    _ => t,
+                    's' => t,
+                    'r' => Math.Sin(t * Math.PI / 2),
+                    'j' => 1.0 - Math.Cos(t * Math.PI / 2),
+                    _ => 0.5 - 0.5 * Math.Cos(Math.PI * t),
                 };
                 return a.Y + (b.Y - a.Y) * eased;
             }
@@ -218,7 +227,7 @@ public sealed class PitchCurve
             "s" => 's',
             "r" => 'r',
             "j" => 'j',
-            _ => '\0',
+            _ => '\0',   // 省略 = S 型
         };
     }
 

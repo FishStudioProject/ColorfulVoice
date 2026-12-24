@@ -20,8 +20,12 @@ namespace ColorfulVoice.Services;
 /// </summary>
 public sealed class ProjectFile
 {
-    /// <summary>格式版本；将来改结构时靠它做兼容分支。</summary>
-    public int Format { get; set; } = 1;
+    /// <summary>
+    /// 格式版本。
+    /// 1 = 曲线 Y 是 UST 的 0.1 半音单位（历史遗留）；
+    /// 2 = 曲线 Y 是半音（与编辑器/引擎一致），读 1 时自动换算。
+    /// </summary>
+    public int Format { get; set; } = 2;
 
     /// <summary>写文件时的程序版本，方便排查。</summary>
     public string App { get; set; } = "ColorfulVoice";
@@ -180,9 +184,24 @@ public sealed class ProjectFile
         var json = File.ReadAllText(path);
         var file = JsonSerializer.Deserialize<ProjectFile>(json, Options)
                    ?? throw new InvalidDataException("工程文件是空的");
-        if (file.Format > 1)
+        if (file.Format > 2)
         {
             throw new InvalidDataException($"工程格式版本 {file.Format} 比当前程序新，请升级 ColorfulVoice");
+        }
+        if (file.Format < 2)
+        {
+            // v1 的曲线 Y 是 0.1 半音单位（当年直接把 UST 的 PBY 原值存了进来）
+            foreach (var n in file.Notes)
+            {
+                if (n.Curve is null)
+                {
+                    continue;
+                }
+                foreach (var p in n.Curve)
+                {
+                    p.Y /= 10.0;
+                }
+            }
         }
         return file;
     }
