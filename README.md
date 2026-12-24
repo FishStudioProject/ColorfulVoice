@@ -151,6 +151,8 @@ dotnet run -c Release --project tests/ColorfulVoice.Headless -- docs/editor-curr
 
 完整自检列表见 [docs/HANDOVER.md](docs/HANDOVER.md) 与 [docs/android-ondevice.md](docs/android-ondevice.md)。
 
+版本规划见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
 ## 许可证
 
 - **ColorfulVoice**（本仓库）：**AGPL-3.0-or-later**，见 [LICENSE](LICENSE)。
