@@ -26,7 +26,6 @@ namespace ColorfulVoice.Services;
 public static class ZipExtractor
 {
     private const uint CentralHeaderMagic = 0x02014b50; // PK\x01\x02
-    private const uint LocalHeaderMagic = 0x04034b50;   // PK\x03\x04
     private const ushort Utf8Flag = 0x0800;
 
     static ZipExtractor()

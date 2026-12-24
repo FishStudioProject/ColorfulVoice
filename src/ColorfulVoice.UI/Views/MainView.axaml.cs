@@ -43,8 +43,6 @@ public partial class MainView : UserControl
         Home.NewProject += OnNewProject;
         Home.ContinueProject += OnContinueProject;
         Home.ImportProject += async () => await PickAndOpenUst();
-        Home.VoicebankRequested += () => OnBankClick(this, new RoutedEventArgs());
-        Home.MoreRequested += ShowMore;
         More.BackRequested += ShowHome;
         More.VoicebankRequested += () => OnBankClick(this, new RoutedEventArgs());
         More.SettingsRequested += OnSettingsRequested;
@@ -1436,7 +1434,6 @@ public partial class MainView : UserControl
                 System.IO.Path.Combine(dir, "voicebank", "oto.ini"),
             };
             _otoPath = candidates.FirstOrDefault(System.IO.File.Exists);
-            var usedLibraryBank = false;
             if (_otoPath is null)
             {
                 // 工程目录没有音源时，回退到音源库里上次选的音源
@@ -1444,7 +1441,6 @@ public partial class MainView : UserControl
                 if (current is not null && System.IO.File.Exists(current.OtoPath))
                 {
                     _otoPath = current.OtoPath;
-                    usedLibraryBank = true;
                 }
             }
             _voiceDir = _otoPath is null ? null : System.IO.Path.GetDirectoryName(_otoPath);

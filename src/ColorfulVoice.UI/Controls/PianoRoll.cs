@@ -63,7 +63,6 @@ public sealed class PianoRoll : Control
     private static readonly IBrush CurveHandle = new SolidColorBrush(Color.Parse("#1F9E8F"));
     private static readonly IBrush CurveHandleActive = new SolidColorBrush(Color.Parse("#E0873A"));
     private static readonly Pen PlayheadPen = new(new SolidColorBrush(Color.Parse("#F2B35C")), 1.5);
-    private static readonly Pen EdgePen = new(new SolidColorBrush(Color.Parse("#5A5A6A")), 2);
 
     public static readonly StyledProperty<IReadOnlyList<PianoNote>> NotesProperty =
         AvaloniaProperty.Register<PianoRoll, IReadOnlyList<PianoNote>>(nameof(Notes), Array.Empty<PianoNote>());

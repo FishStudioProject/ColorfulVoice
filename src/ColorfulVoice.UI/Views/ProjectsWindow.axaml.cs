@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Avalonia.Controls;
 using NanoFish.Interop;
 
 namespace ColorfulVoice.Views;
@@ -58,14 +57,15 @@ public partial class ProjectsWindow : UserControl
                 // 这里按工程里存的音符/速度/音源渲染，与编辑器里「导出 WAV…」一致。
                 var loaded = Services.ProjectFile.Load(project.Path);
                 var (notes, extras) = loaded.ToEditor();
-                oto = loaded.OtoPath is not null && System.IO.File.Exists(loaded.OtoPath)
+                var resolvedOto = loaded.OtoPath is not null && System.IO.File.Exists(loaded.OtoPath)
                     ? loaded.OtoPath
                     : ResolveLibraryOto();
-                if (oto is null)
+                if (resolvedOto is null)
                 {
                     HintText.Text = "这个工程没有可用音源，无法渲染";
                     return;
                 }
+                oto = resolvedOto;
                 voiceDir = System.IO.Path.GetDirectoryName(oto)!;
                 var data = Services.NoteDataBuilder.Build(notes, extras);
                 pcm = NanoFish.Interop.NanoFish.RenderNotes(data, (float)loaded.Tempo, oto, voiceDir);

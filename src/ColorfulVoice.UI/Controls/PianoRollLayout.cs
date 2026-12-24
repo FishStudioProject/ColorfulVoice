@@ -86,9 +86,6 @@ public sealed class PianoRollLayout
     public long Snap(long tick) =>
         (long)Math.Round(tick / (double)SnapTicks) * SnapTicks;
 
-    public bool IsInsideGrid(double x, double y) =>
-        x >= KeyboardWidth && x <= ViewWidth && y >= 0 && y <= ViewHeight;
-
     /// <summary>返回命中的音符以及是否点在右边缘（改时值）。</summary>
     public (PianoNote? Note, bool Resize) HitTest(System.Collections.Generic.IReadOnlyList<PianoNote> notes, double x, double y)
     {

@@ -8,8 +8,6 @@ public partial class HomeView : UserControl
     public event Action? NewProject;
     public event Action? ContinueProject;
     public event Action? ImportProject;
-    public event Action? VoicebankRequested;
-    public event Action? MoreRequested;
 
     /// <summary>小于该宽度时切成移动端竖排布局。</summary>
     public const double CompactThreshold = 760;
@@ -47,7 +45,5 @@ public partial class HomeView : UserControl
         MessageText.Text = text ?? string.Empty;
         MessageText.IsVisible = !string.IsNullOrWhiteSpace(text);
     }
-
-    private void OnMoreClick(object? sender, RoutedEventArgs e) => MoreRequested?.Invoke();
 
 }

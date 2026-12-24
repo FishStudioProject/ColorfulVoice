@@ -67,13 +67,6 @@ internal static class NativeMethods
     [DllImport(Lib, EntryPoint = "nanofish_free_ust", CallingConvention = CallingConvention.Cdecl)]
     internal static extern void nanofish_free_ust(ref NfUstDataNative data);
 
-    [DllImport(Lib, EntryPoint = "nanofish_load_oto", CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int nanofish_load_oto(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out NfOtoBankNative bank);
-
-    [DllImport(Lib, EntryPoint = "nanofish_free_oto", CallingConvention = CallingConvention.Cdecl)]
-    internal static extern void nanofish_free_oto(ref NfOtoBankNative bank);
-
     [DllImport(Lib, EntryPoint = "nanofish_voicebank_open", CallingConvention = CallingConvention.Cdecl)]
     internal static extern IntPtr nanofish_voicebank_open([MarshalAs(UnmanagedType.LPUTF8Str)] string directory);
 
