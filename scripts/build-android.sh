@@ -31,11 +31,12 @@ echo "==> 交叉编译 Rust 引擎 (arm64-v8a，含 audio)"
 # 不要在这里另写一套 cargo ndk（两边约定会分叉）。
 bash "$NANOFISH/scripts/build-android-engine.sh" --audio
 
-WATERMARK_ARGS=()
+WATERMARK_ARGS=(-p:TextWatermark=true)   # 默认带水印；no_watermark 关闭
 for arg in "$@"; do
   case "$arg" in
     text_watermark) WATERMARK_ARGS=(-p:TextWatermark=true) ;;
-    *) echo "用法: $0 [text_watermark]" >&2; exit 2 ;;
+    no_watermark) WATERMARK_ARGS=(-p:TextWatermark=false) ;;
+    *) echo "用法: $0 [text_watermark|no_watermark]" >&2; exit 2 ;;
   esac
 done
 
