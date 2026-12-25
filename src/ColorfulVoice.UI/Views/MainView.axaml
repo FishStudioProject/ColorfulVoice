@@ -236,6 +236,14 @@
         <ContentControl x:Name="OverlayContent" Grid.Row="1" Margin="16,0,16,16" />
       </Grid>
     </Border>
+
+    <!-- 编译期可选水印（text_watermark）：默认隐藏，构造函数里按 TEXT_WATERMARK 显示。
+         放在 Overlay 之后，保证设置/关于等浮层页上也能看到；不接收点击。 -->
+    <TextBlock x:Name="Watermark" Grid.RowSpan="2" IsVisible="False"
+               HorizontalAlignment="Left" VerticalAlignment="Bottom"
+               Margin="8,0,0,6" FontSize="9" LineHeight="12"
+               Foreground="#15151C" Opacity="0.38" IsHitTestVisible="False"
+               Text="ColorfulVoice 0.1.0Preview(Hongya)&#10;测试版本，不代表最终成果。&#10;https://github.com/FishStudioProject/ColorfulVoice" />
   </Grid>
 
 </UserControl>

@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    编译脚本选项：text_watermark
+    启用时在界面左下角常驻半透明水印（build.sh / build-android.sh 传 text_watermark，
+    或直接 -p:TextWatermark=true）。默认关闭。
+  -->
+  <PropertyGroup>
+    <TextWatermark Condition="'$(TextWatermark)' == ''">false</TextWatermark>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TextWatermark)' == 'true'">
+    <DefineConstants>$(DefineConstants);TEXT_WATERMARK</DefineConstants>
+  </PropertyGroup>
+</Project>

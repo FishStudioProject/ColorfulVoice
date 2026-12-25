@@ -49,6 +49,13 @@ public partial class MainView : UserControl
     {
         InitializeComponent();
 
+#if TEXT_WATERMARK
+        // 编译期水印（-p:TextWatermark=true / scripts/build.sh release text_watermark）
+        Watermark.IsVisible = true;
+        // 给水印让出底部空间，免得盖住编辑器的播放控制条
+        Editor.Margin = new Avalonia.Thickness(16, 16, 16, 46);
+#endif
+
         Home.NewProject += OnNewProject;
         Home.ContinueProject += OnContinueProject;
         Home.ImportProject += async () => await PickAndOpenUst();

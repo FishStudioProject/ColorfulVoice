@@ -31,11 +31,20 @@ echo "==> 交叉编译 Rust 引擎 (arm64-v8a，含 audio)"
 # 不要在这里另写一套 cargo ndk（两边约定会分叉）。
 bash "$NANOFISH/scripts/build-android-engine.sh" --audio
 
+WATERMARK_ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    text_watermark) WATERMARK_ARGS=(-p:TextWatermark=true) ;;
+    *) echo "用法: $0 [text_watermark]" >&2; exit 2 ;;
+  esac
+done
+
 echo "==> 发布 APK"
 "$DOTNET" publish "$ROOT/src/ColorfulVoice.Android/ColorfulVoice.Android.csproj" \
   -c Release -f net10.0-android \
   -p:AndroidSdkDirectory="$ANDROID_HOME" \
   -p:AndroidNdkDirectory="$ANDROID_HOME/ndk/$NDK_VERSION" \
-  -p:RunAOTCompilation=false -p:AndroidEnableProfiledAot=false
+  -p:RunAOTCompilation=false -p:AndroidEnableProfiledAot=false \
+  "${WATERMARK_ARGS[@]}"
 
 echo "APK 输出目录：bin/Release/net10.0-android/publish/"
