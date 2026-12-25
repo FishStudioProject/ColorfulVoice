@@ -51,9 +51,8 @@ public partial class MainView : UserControl
 
 #if TEXT_WATERMARK
         // 编译期水印（-p:TextWatermark=true / scripts/build.sh release text_watermark）
+        // 纯浮层：不改变任何布局，只盖在界面最上层（不接收点击）
         Watermark.IsVisible = true;
-        // 给水印让出底部空间，免得盖住编辑器的播放控制条
-        Editor.Margin = new Avalonia.Thickness(16, 16, 16, 46);
 #endif
 
         Home.NewProject += OnNewProject;
