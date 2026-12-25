@@ -20,6 +20,15 @@ public partial class MainView : UserControl
     /// <summary>实际调用引擎渲染的次数（测试用来确认「未改动不重新渲染」）。</summary>
     private int _renderCount;
     private AudioPlayback? _player;
+
+    /// <summary>当前播放进度（秒）：进度条拖动/播放计时都会改它，起播时从这里开始。</summary>
+    private double _seekSeconds;
+
+    /// <summary>已渲染音频的总时长（秒），进度条 Maximum 用。</summary>
+    private double _durationSeconds;
+
+    /// <summary>程序内部刷新进度条时置位，避免把刷新当成用户拖动。</summary>
+    private bool _syncingSeek;
     private readonly Avalonia.Threading.DispatcherTimer _playTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private string? _ustPath;
     private string? _otoPath;
@@ -887,6 +896,12 @@ public partial class MainView : UserControl
             _hasRendered = true;
             _renderedPeak = peak;
             _renderedWarnings = info;
+            _durationSeconds = buffer.Length / (double)AudioPlayback.SampleRate;
+            TotalText.Text = FormatTime(_durationSeconds);
+            if (_seekSeconds > _durationSeconds)
+            {
+                _seekSeconds = 0;
+            }
 
             StartPlaybackFromBuffer();
         }
@@ -915,10 +930,17 @@ public partial class MainView : UserControl
         }
         _player = new AudioPlayback { Gain = AppSettings.Current.Gain };
         _player.Load(_rendered);   // 零拷贝：直接推引擎缓冲区
+        // 从当前进度起播（进度条拖过就接着那里播；默认 0 = 从头）
+        var start = Math.Clamp(_seekSeconds, 0, Math.Max(0, _durationSeconds));
+        if (start > 0.001)
+        {
+            _player.Seek(start);
+        }
         _player.Start();
         _playTimer.Start();
         SetPlayingChrome(true);
-        Roll.Seek(0);
+        Roll.Seek((long)(start * (Roll.Tempo / 60.0) * 480.0));
+        SyncSeekSlider(start);
 
         if (_renderedPeak < 0.001f)
         {
@@ -943,6 +965,8 @@ public partial class MainView : UserControl
         var ticks = _player.PositionSeconds * (Roll.Tempo / 60.0) * 480.0;
         Roll.Seek((long)ticks);
         PositionText.Text = FormatTime(_player.PositionSeconds);
+        _seekSeconds = _player.PositionSeconds;
+        SyncSeekSlider(_player.PositionSeconds);
         if (_player.Finished)
         {
             if (_loop && _rendered is not null)
@@ -1186,10 +1210,43 @@ public partial class MainView : UserControl
         }
     }
 
-    private void OnRewindClick(object? sender, RoutedEventArgs e)
+    private void OnRewindClick(object? sender, RoutedEventArgs e) => SeekTo(0);
+
+    /// <summary>进度条拖动：改播放位置（播放中会立刻跳过去）。</summary>
+    private void OnSeekChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
-        Roll.Seek(0);
-        PositionText.Text = "000:00.0";
+        if (_syncingSeek)
+        {
+            return;
+        }
+        SeekTo(e.NewValue * _durationSeconds);
+    }
+
+    /// <summary>跳到指定秒数：同步播放头、时间文本、进度条与正在播放的音频。</summary>
+    private void SeekTo(double seconds)
+    {
+        seconds = Math.Clamp(seconds, 0, Math.Max(0, _durationSeconds));
+        _seekSeconds = seconds;
+        PositionText.Text = FormatTime(seconds);
+        Roll.Seek((long)(seconds * (Roll.Tempo / 60.0) * 480.0));
+        _player?.Seek(seconds);
+        SyncSeekSlider(seconds);
+    }
+
+    /// <summary>把进度条刷到指定秒数（不触发跳转）。</summary>
+    private void SyncSeekSlider(double seconds)
+    {
+        _syncingSeek = true;
+        try
+        {
+            SeekSlider.Value = _durationSeconds > 0
+                ? Math.Clamp(seconds / _durationSeconds, 0, 1)
+                : 0;
+        }
+        finally
+        {
+            _syncingSeek = false;
+        }
     }
 
     private bool _loop;

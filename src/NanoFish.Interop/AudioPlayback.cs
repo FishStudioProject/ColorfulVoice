@@ -13,6 +13,8 @@ public sealed class AudioPlayback : IDisposable
     /// <summary>直接引用引擎缓冲区（不复制 PCM）；为 null 时用 <see cref="_samples"/>。</summary>
     private AudioBuffer? _buffer;
     private int _cursor;
+    /// <summary>跳转起点（秒）：原生播放器重建后位置从 0 计，这里补回偏移。</summary>
+    private double _offsetSeconds;
     private bool _disposed;
 
     public const int SampleRate = 48_000;
@@ -35,9 +37,43 @@ public sealed class AudioPlayback : IDisposable
 
     private float[] _pushBuffer = Array.Empty<float>();
 
-    /// <summary>已播放秒数（设备时钟）。</summary>
+    /// <summary>已播放秒数（设备时钟，含跳转起点）。</summary>
     public double PositionSeconds =>
-        NativeMethods.nanofish_player_position(_player) / (double)SampleRate;
+        _offsetSeconds + NativeMethods.nanofish_player_position(_player) / (double)SampleRate;
+
+    /// <summary>音频总时长（秒）。</summary>
+    public double DurationSeconds => TotalSamples / (double)SampleRate;
+
+    /// <summary>
+    /// 跳到指定秒数。环形缓冲里排着的旧数据会继续出声，所以直接重建底层播放器，
+    /// 再从头按新游标补数据；播放中调用会保持播放状态。
+    /// </summary>
+    public void Seek(double seconds)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        var total = TotalSamples;
+        var index = (int)Math.Clamp(seconds * SampleRate, 0, Math.Max(0, total));
+        var wasPlaying = IsPlaying;
+        Stop();
+        if (_player != IntPtr.Zero)
+        {
+            NativeMethods.nanofish_player_destroy(_player);
+            _player = NativeMethods.nanofish_player_create(SampleRate, 1);
+            if (_player == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("无法创建音频设备（无可用后端）");
+            }
+        }
+        _cursor = index;
+        _offsetSeconds = index / (double)SampleRate;
+        if (wasPlaying)
+        {
+            Start();
+        }
+    }
 
     public int QueuedFrames => (int)NativeMethods.nanofish_player_queued(_player);
 
@@ -47,6 +83,7 @@ public sealed class AudioPlayback : IDisposable
         _samples = samples.ToArray();
         _buffer = null;
         _cursor = 0;
+        _offsetSeconds = 0;
     }
 
     /// <summary>
@@ -58,6 +95,7 @@ public sealed class AudioPlayback : IDisposable
         _buffer = buffer ?? throw new ArgumentNullException(nameof(buffer));
         _samples = Array.Empty<float>();
         _cursor = 0;
+        _offsetSeconds = 0;
     }
 
     private int TotalSamples => _buffer?.Length ?? _samples.Length;

@@ -391,6 +391,11 @@ if (args.Contains("--audio-test"))
     return AudioTest();
 }
 
+if (args.Contains("--seek-test"))
+{
+    return SeekTest();
+}
+
 if (args.Contains("--render-notes-test"))
 {
     return RenderNotesTest();
@@ -761,6 +766,38 @@ static int AudioTest()
     }
     Console.WriteLine("音频链路 OK");
     return 0;
+}
+
+/// <summary>播放进度跳转：Seek 后位置应落在目标处，并继续按真实时钟推进。</summary>
+static int SeekTest()
+{
+    var root = FindEngineTestData();
+    using var buffer = NanoFish.Interop.NanoFish.RenderUst(
+        Path.Combine(root, "demo.ust"),
+        Path.Combine(root, "voicebank", "oto.ini"),
+        Path.Combine(root, "voicebank"));
+    using var player = new NanoFish.Interop.AudioPlayback();
+    player.Load(buffer);
+    player.Start();
+    Thread.Sleep(150);
+    var duration = player.DurationSeconds;
+    var target = duration * 0.5;
+    player.Seek(target);
+    var afterSeek = player.PositionSeconds;
+    Thread.Sleep(200);
+    var afterWait = player.PositionSeconds;
+    Console.WriteLine($"时长={duration:F2}s 跳转目标={target:F2}s 跳后={afterSeek:F2}s 等待后={afterWait:F2}s");
+    var ok = duration > 0.2
+             && Math.Abs(afterSeek - target) < 0.15
+             && afterWait > afterSeek + 0.05
+             && afterWait < duration + 0.2;
+    // 跳到末尾后不应再推进（Finished 语义）
+    player.Seek(duration);
+    Thread.Sleep(80);
+    var atEnd = player.PositionSeconds;
+    ok &= atEnd >= duration - 0.05;
+    Console.WriteLine(ok ? "播放进度跳转 OK" : "播放进度跳转失败");
+    return ok ? 0 : 1;
 }
 
 static int SaveTest()

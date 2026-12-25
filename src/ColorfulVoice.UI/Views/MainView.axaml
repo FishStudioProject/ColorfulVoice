@@ -53,7 +53,7 @@
       <arc:LiquidTabBarItem x:Name="MoreTab" Label="更多" Value="more" Glyph="{StaticResource PhDotsThree24}" />
     </arc:LiquidTabBar>
 
-    <Grid x:Name="Editor" Grid.RowSpan="2" RowDefinitions="Auto,*,Auto" Margin="16" IsVisible="False">
+    <Grid x:Name="Editor" Grid.RowSpan="2" RowDefinitions="Auto,*,Auto,Auto" Margin="16" IsVisible="False">
     <Grid x:Name="HeaderGrid" Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
       <StackPanel x:Name="TitleBlock" Spacing="6" VerticalAlignment="Center">
         <TextBlock x:Name="ProjectTitleText" Text="ColorfulVoice" FontSize="20" FontWeight="SemiBold"
@@ -173,8 +173,19 @@
     </Grid>
 
 
-    <!-- 底部控制条：歌词入口 / 播放控制 / 位置与状态 -->
-    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,10,0,0">
+    <!-- 播放进度：可点/拖动跳转 -->
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="2,6,0,0">
+      <TextBlock x:Name="PositionText" VerticalAlignment="Center"
+                 FontSize="12" Foreground="#6E7280" Text="000:00.0" />
+      <arc:Slider x:Name="SeekSlider" Grid.Column="1" Margin="10,0" Minimum="0" Maximum="1"
+                  Value="0" IsValueVisible="False" ValueChanged="OnSeekChanged"
+                  ToolTip.Tip="拖动跳转播放位置" />
+      <TextBlock x:Name="TotalText" Grid.Column="2" VerticalAlignment="Center"
+                 FontSize="12" Foreground="#6E7280" Text="000:00.0" />
+    </Grid>
+
+    <!-- 底部控制条：歌词入口 / 播放控制 / 状态 -->
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,10,0,0">
       <arc:Button x:Name="LyricsButton" Variant="Secondary" Size="Small"
                   Content="歌词" ToolTip.Tip="按顺序把歌词填到音符上"
                   Click="OnLyricsClick" VerticalAlignment="Center" />
@@ -207,9 +218,6 @@
                      IsVisible="False" VerticalAlignment="Center" />
       </StackPanel>
 
-      <TextBlock x:Name="PositionText" Grid.Column="3" Margin="8,0,0,0"
-                 VerticalAlignment="Center"
-                 FontSize="12" Foreground="#6E7280" Text="000:00.0" />
     </Grid>
     </Grid>
 
