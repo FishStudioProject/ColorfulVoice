@@ -27,34 +27,34 @@
 - 试听与导出 WAV，`.cvproj` 工程保存
 - 桌面与 Android 双端可跑
 
-发布前补齐（引擎审计 2026-12-28；基本正确性 / 音源兼容 / 参数语义）：
+发布前补齐（引擎审计 2026-12-28；基本正确性 / 音源兼容 / 参数语义）——2026-12-29 状态：
 
 **合成正确性**
 
-- Envelope 的 `%` 模式解析了但被忽略（一律当毫秒）
-- 重叠音符截短后 `target_len` 同步变小 → 被加速演唱；同轨重叠音符不能同时发声
-- `duration_ticks()` 只取最后一个音符的 end（音符乱序时截掉尾部）
-- 采样率转换用线性插值，降采样无抗混叠（96k 音源会混叠）
-- 基频检测上限 1000 Hz、基准音高 clamp 24..96（高录音音源跑调）
-- oto `consonant`（固定部分）未用 → 长音把辅音一起拉伸
-- 音符 `Flags`（g/B/H/P/Mt 等）无实现
-- `Velocity` / `Intensity` 的 UTAU 语义未实现（现在只当增益）
-- 颤音 `volLink` 未实现
+- ✅ Envelope 的 `%` 模式（p1..p5 按音符长度百分比换算）
+- ✅ 重叠音符同时发声（`trim_overlaps` → `sort_notes`，不再截短加速）
+- ✅ `duration_ticks()` 取所有音符的最大终点
+- ✅ 采样率转换改用 `resample_sinc`（降采样抗混叠）
+- ✅ 基频检测上限 2000 Hz、基准音高 clamp 12..108
+- ✅ oto `consonant`（固定部分）1:1 播放，长音只拉元音段
+- ⬜ 音符 `Flags`（g/B/H/P/Mt 等）语义——`g` 共振峰、`H` 低通、`B` 息声尚未实现
+- ✅ `Velocity` = 子音速度、`Intensity` = 音量（不再都当增益）
+- ➖ 颤音 `volLink`：核对后撤回——UTAU 的 `VBR` 只有 7 个参数，没有 volLink
 
 **音源 / 文件兼容**
 
-- `prefix.map` 不读（高/低音区前缀别名不支持）
-- `.frq` 周波数表不读（基准音高每次靠采样估）
-- `presamp.ini` 只读 `[REPLACE]`，`[ALIAS]` / `[PRIORITY]` / `[VCPV]` / `[VC]` 忽略
-- UST 的 `Tracks>1` 只解析（多轨 UST 会混轨）
-- UST 的 `Mode2` 全局音高线只解析、不渲染
-- UST 的 `PBStart` 不读（只当 extras 保留）
-- WAV 不支持 `WAVE_FORMAT_EXTENSIBLE (0xFFFE)`
+- ✅ `prefix.map`（按音高加前/后缀，找不到再退回原歌词）
+- ✅ `.frq` 周波数表（基准音高优先用平均频率）
+- ✅ `presamp.ini` 的 `[PRIORITY]` / `[VOWEL]` / `[CONSONANT]`（`[ALIAS]` 模板仍缺）
+- ➡ `Tracks>1` 移到 0.3.0（多音轨本身就在那一版）
+- ✅ `Mode2` 全局音高线：由跨音符 PBS 负起点渲染覆盖
+- ➖ UST 的 `PBStart`：与 `PBS` 起点语义重叠（无 `PBY` 时无实际影响），从 0.1.0 清单移除
+- ✅ WAV `WAVE_FORMAT_EXTENSIBLE (0xFFFE)`
 
 **收尾**
 
-- 注释过时：`render.rs` 模块说明、`pitch_at` 的 PBM 语义、`text.rs` 的 utf-8-bom
-- `dsp.rs` 的 `hop_in` 未用（编译 warning）
+- ✅ 注释过时（`render.rs` 模块说明、`pitch_at` 的 PBM 语义、`text.rs` 的编码说明）
+- ✅ `dsp.rs` 的 `hop_in` 未用（编译 warning）
 
 ## 0.2.0 · Dongting
 
@@ -81,6 +81,7 @@
 
 - 引擎已有 `song::render_tracks`（多轨 + 表情声源）与 `library::scan`，但没有 C ABI 出口，宿主用不到
 - 没有任何效果器（混响 / 延迟 / 合唱 / EQ / 压缩）
+- UST 的 `Tracks>1` 只解析（多轨 UST 目前会混轨，随多音轨一起做）
 
 ## 0.5.0 · Dayan
 
