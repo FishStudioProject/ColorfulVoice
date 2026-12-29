@@ -24,7 +24,7 @@
                 MaxWidth="1000" HorizontalAlignment="Stretch">
 
       <!-- 海报卡：几乎占满一屏的圆角黑底，内部是标题 + 洪崖洞插画 -->
-      <Border x:Name="PosterCard" Background="#0A0A0C" CornerRadius="26"
+      <Border x:Name="PosterCard" Background="#0A0A0C" CornerRadius="{StaticResource RadiusMD}"
               ClipToBounds="True" Height="560">
         <Panel>
           <!-- 洪崖洞插画：用户提供的矢量图，按深色卡反相后等比铺在右下角 -->

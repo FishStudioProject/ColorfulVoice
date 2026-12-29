@@ -340,8 +340,8 @@ public sealed class PianoRoll : Control
             var fill = selected ? NoteSelected : isRest ? NoteRest : NoteFill;
             var border = selected ? NoteBorderSelected : NoteBorder;
 
-            // 主体：小圆角，PaintVoice 的块状感
-            var radius = Math.Min(6, rect.Height / 2);
+            // 主体：中圆角（4px），PaintVoice 的块状感
+            var radius = Math.Min(4, rect.Height / 2);
             context.DrawRectangle(fill, border, rect, radius, radius);
 
             // 高光：顶部一条淡色线，让块面更像"有厚度"

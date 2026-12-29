@@ -9,6 +9,10 @@
       <!-- 同一 source 下用逗号分隔 family 名；不要写两个 avares://（会切错 source 与 family）。
            中文回退靠 AppFonts.Options 的 FontManagerOptions 兜底。 -->
       <FontFamily x:Key="DefaultFontFamily">avares://ColorfulVoice.UI/Assets/Fonts#Google Sans Flex, Noto Sans SC</FontFamily>
+      <!-- 圆角档位：小 8 / 中 12 / 大 16。全局默认用「中」。 -->
+      <CornerRadius x:Key="RadiusSM">8</CornerRadius>
+      <CornerRadius x:Key="RadiusMD">12</CornerRadius>
+      <CornerRadius x:Key="RadiusLG">16</CornerRadius>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://ColorfulVoice.UI/PhosphorIcons.axaml" />
       </ResourceDictionary.MergedDictionaries>

@@ -10,7 +10,7 @@
       <Setter Property="Height" Value="76" />
       <Setter Property="Background" Value="#7C8FD8" />
       <Setter Property="Foreground" Value="#101018" />
-      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusMD}" />
       <Setter Property="Padding" Value="26,0" />
       <Setter Property="FontSize" Value="22" />
       <Setter Property="FontWeight" Value="SemiBold" />

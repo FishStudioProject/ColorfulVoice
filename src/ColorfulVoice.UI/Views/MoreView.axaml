@@ -10,7 +10,7 @@
       <Setter Property="Background" Value="#F7F8FC" />
       <Setter Property="BorderBrush" Value="#E3E5EE" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusMD}" />
     </Style>
     <Style Selector="arc|Button.card:pointerover">
       <Setter Property="Background" Value="#EEF0F8" />
