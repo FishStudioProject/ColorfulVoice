@@ -37,7 +37,7 @@
 - ✅ 采样率转换改用 `resample_sinc`（降采样抗混叠）
 - ✅ 基频检测上限 2000 Hz、基准音高 clamp 12..108
 - ✅ oto `consonant`（固定部分）1:1 播放，长音只拉元音段
-- ⬜ 音符 `Flags`（g/B/H/P/Mt 等）语义——`g` 共振峰、`H` 低通、`B` 息声尚未实现
+- ◐ 音符 `Flags`：已解析 `g/H/B/Y/N` 并应用 `H`（低通）、`B`（息声）；**`g` 共振峰未实现**（需要频谱法共振峰位移，现有 tape 式 psamp 改不了共振峰）
 - ✅ `Velocity` = 子音速度、`Intensity` = 音量（不再都当增益）
 - ➖ 颤音 `volLink`：核对后撤回——UTAU 的 `VBR` 只有 7 个参数，没有 volLink
 
