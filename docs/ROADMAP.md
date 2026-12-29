@@ -37,7 +37,7 @@
 - ✅ 采样率转换改用 `resample_sinc`（降采样抗混叠）
 - ✅ 基频检测上限 2000 Hz、基准音高 clamp 12..108
 - ✅ oto `consonant`（固定部分）1:1 播放，长音只拉元音段
-- ◐ 音符 `Flags`：已解析 `g/H/B/Y/N` 并应用 `H`（低通）、`B`（息声）；**`g` 共振峰未实现**（需要频谱法共振峰位移，现有 tape 式 psamp 改不了共振峰）
+- ✅ 音符 `Flags`：解析 `g/H/B/Y/N`；`g` 用 STFT 频谱包络缩放做共振峰位移（音高不变）、`H` 一阶低通、`B` 叠高通噪声息声
 - ✅ `Velocity` = 子音速度、`Intensity` = 音量（不再都当增益）
 - ➖ 颤音 `volLink`：核对后撤回——UTAU 的 `VBR` 只有 7 个参数，没有 volLink
 
@@ -45,7 +45,7 @@
 
 - ✅ `prefix.map`（按音高加前/后缀，找不到再退回原歌词）
 - ✅ `.frq` 周波数表（基准音高优先用平均频率）
-- ✅ `presamp.ini` 的 `[PRIORITY]` / `[VOWEL]` / `[CONSONANT]`（`[ALIAS]` 模板仍缺）
+- ✅ `presamp.ini` 的 `[PRIORITY]` / `[VOWEL]` / `[CONSONANT]`（`[ALIAS]` 别名模板仍缺，留 0.8.0）
 - ➡ `Tracks>1` 移到 0.3.0（多音轨本身就在那一版）
 - ✅ `Mode2` 全局音高线：由跨音符 PBS 负起点渲染覆盖
 - ➖ UST 的 `PBStart`：与 `PBS` 起点语义重叠（无 `PBY` 时无实际影响），从 0.1.0 清单移除
